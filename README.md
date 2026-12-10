@@ -37,11 +37,11 @@ flowchart LR
   ATL --> CM
   JP -->|invoke| RES -->|invokeRemote| FIT
   SEED --> CM & JI
-  A2A -. push callback .-> CONN
+  CONN -. GetTask polling .-> A2A
 ```
 
 * The **assignment path** (Jira → connector → agent) and the **panel path** (UI → resolver → `invokeRemote` → agent) share one task store, so approving in a comment or in the panel produces the same result.
-* The agent acts with the **forwarded Forge OAuth token** (`x-forge-oauth-user`, falling back to `x-forge-oauth-system`). The cloud ID and API base URLs come from the signed invocation token, never from a request body. There are no credentials in the repo.
+* The agent acts with the **forwarded Forge OAuth token** (`x-forge-oauth-user`, falling back to `x-forge-oauth-system`). Forge only forwards these tokens when the **endpoint module itself** has an `auth` block (`appUserToken` / `appSystemToken`); enabling them on the `remotes` entry alone is not enough. The cloud ID and API base URLs come from the signed invocation token, never from a request body. There are no credentials in the repo.
 
 ## Repository layout
 
@@ -105,12 +105,13 @@ The order matters: the Forge app ID is needed by the backend, and the backend UR
 * The statistics are real: PSI, KS, Wasserstein, Chi², Jensen–Shannon, null-rate deltas, 1- and 2-way slice mining with binomial significance tests, and a transparent 5-pillar health score (35/25/20/10/10) with every deduction shown.
 * The three demo scenarios use **seeded synthetic datasets**. The engine is general-purpose; real data goes in through the CSV upload.
 * The agent is **not hosted on Atlassian**. Your Atlassian data is sent to the backend you deploy, so declare that egress in the Marketplace/Codegeist submission.
-* Push callbacks: the agent sends them on blocking/terminal states, with the caller's registered credentials if given; otherwise the Forge OAuth token goes only to `atlassian.com` / `atlassian.net` hosts. The inbound invocation token is never forwarded. Webhook URLs must be public HTTPS (private, loopback and link-local targets are refused; set `PUSH_ALLOWED_HOSTS` to enforce a host allowlist).
+* **Polling, not push (a deliberate trade-off).** The manifest declares `pushNotifications: false`, so Jira polls `GetTask`. Push delivery is implemented and tested, but on the live site Atlassian's callback endpoint (`a2a.atlassian.com`) answered `401` to every credential we tried (system token, user token and the invocation token, under the `ForgeToken` scheme Jira requested), so it is switched off. The notes below describe how that code behaves. Confluence pages are created and updated through the v2 API, because the v1 create endpoint now returns `410 Gone`.
+* Push callbacks (implemented, off by default): the agent sends them on blocking/terminal states, with the caller's registered credentials if given; otherwise the Forge OAuth token goes only to `atlassian.com` / `atlassian.net` hosts. The inbound invocation token is never forwarded. Webhook URLs must be public HTTPS (private, loopback and link-local targets are refused; set `PUSH_ALLOWED_HOSTS` to enforce a host allowlist).
 
 ## Verify
 
 ```powershell
-cd agent-backend; .\.venv\Scripts\python -m pytest -q          # 51 tests
+cd agent-backend; .\.venv\Scripts\python -m pytest -q          # 54 tests
 cd forge-app; npm run build; npm test                          # tsc + parser tests
 cd forge-app\static\ui; npm run build                          # tsc --noEmit + vite build
 cd forge-app; forge lint                                       # needs `forge login` + `forge register`
@@ -123,5 +124,9 @@ cd forge-app; forge lint                                       # needs `forge lo
 | Jira shows an error right after assigning | `forge logs`; backend `/health`; `FORGE_APP_ID` equals the manifest's app UUID; `REMOTE_BASE_URL` was set when you ran `forge deploy` |
 | Backend log: `audience does not match` | `FORGE_APP_ID` mismatch (or you re-registered the app) |
 | Agent finishes but Jira/Confluence writes say *Not applied* | User/system token not forwarded: redeploy and `forge install --upgrade` so the `auth` block takes effect |
+| Seeder: `Create Model Card failed (410)` | Old code using the retired Confluence v1 create endpoint: pull the latest, `forge deploy`, then `forge install --upgrade` for both products |
+| ModelAudit tab never finishes loading; browser console says `Handshake timeout` and the Network tab shows the `*.cdn.prod.atlassian-dev.net` request failing | Your DNS or network blocks Forge's CDN (some ISP resolvers answer `Query refused`). Check with `nslookup <that host>`; switch to a public resolver such as `1.1.1.1` |
+| Agent session stays on *Thinking* | Free Render instance asleep (open `/health` first), or an old session from before a deploy (tasks are in memory): unassign and reassign the agent |
+| Reply "Proceed with Option B" gives *could not identify a monitored model* | Backend older than the "resume waiting task" fix: redeploy the backend |
 | Seeder: "no permission to add pages in any space" | Ask a space admin for *Add pages*, or create a space |
 | Confluence calls fail with 401/403 | Installed on Confluence? `forge install --product confluence`, then `--upgrade` after scope changes |

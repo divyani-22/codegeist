@@ -16,6 +16,8 @@ Assign a model-degradation Jira ticket to ModelAudit and it reads the Confluence
 
 ## Honest disclosures (include in the submission)
 - The agent runs on a backend the team hosts, outside Atlassian; Jira/Confluence data sent to it is processed there.
+- Jira reads the agent's result by polling `GetTask`; push-notification delivery is implemented and tested but switched off, because Atlassian's callback endpoint rejected every credential we tried.
+- On a free hosting plan the backend sleeps when idle, so the first call after a quiet period can take about a minute.
 - The three demo scenarios use seeded synthetic datasets; the engine itself is general and accepts real data via CSV upload.
 
 ## Demo video script (under 4:30)
@@ -25,4 +27,4 @@ Assign a model-degradation Jira ticket to ModelAudit and it reads the Confluence
 | 0:35–1:05 | Project page → **Seed Demo Workspace** | One click creates Model Cards and tickets; running it twice duplicates nothing. |
 | 1:05–2:15 | Open the FraudShield ticket → assign to ModelAudit → `working` → `input-required` | It read the Model Card SLAs, ran real statistics, and found Android 14 + missing zip_code: 14.2% of traffic, 90% of excess errors. |
 | 2:15–3:20 | Reply "Proceed with Option B"; show subtasks, label, Model Card changelog, panel tabs | A human approved; every action is audited. Same result from the issue panel button. |
-| 3:20–4:15 | CreditRank (healthy, no false alarm); CSV upload; architecture diagram | A2A 1.0, FIT verification, push notifications, zero LLM cost. |
+| 3:20–4:15 | CreditRank (healthy, no false alarm); CSV upload; architecture diagram | A2A 1.0 over Forge Invocation Token verification, forwarded Forge OAuth for Jira and Confluence writes, zero LLM cost. |
