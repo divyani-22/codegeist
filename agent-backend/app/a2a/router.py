@@ -89,7 +89,7 @@ def handle(orch: Orchestrator, req: JsonRpcRequest, creds: Optional[Credentials]
     if kind is None:
         raise RpcError(METHOD_NOT_FOUND, f"method not found: {req.method}")
     p = req.params
-    approver = claims.principal or "unknown user"
+    approver = "a Jira user"  # replaced by the display name below; the raw account id is not shown to people
     if kind == "send":
         if creds:  # resolve the human's display name only when a decision may be recorded (not on every GetTask poll)
             try:
