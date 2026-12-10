@@ -93,6 +93,32 @@ async def csv_report(reference: UploadFile = File(...), production: UploadFile =
         raise HTTPException(400, str(e))
 
 
+class CsvJson(BaseModel):
+    reference: str = Field(max_length=MAX_CSV_BYTES)
+    production: str = Field(max_length=MAX_CSV_BYTES)
+    model_name: str = Field("Uploaded model", max_length=80)
+    model_version: str = Field("custom", max_length=20)
+    min_precision: float = Field(0.90, ge=0, le=1)
+    max_psi: float = Field(0.20, ge=0)
+    max_null_rate: float = Field(0.02, ge=0, le=1)
+
+
+@api.post("/diagnostics/csv-json")
+async def csv_json_report(body: CsvJson, _: FitClaims = Depends(require_fit)):
+    """Same as /diagnostics/csv but takes CSV text in JSON (used by the Forge resolver)."""
+    try:
+        ref, prod = pd.read_csv(io.StringIO(body.reference)), pd.read_csv(io.StringIO(body.production))
+    except Exception:
+        raise HTTPException(400, "could not parse CSV")
+    if ref.empty or prod.empty or len(ref.columns) > 200:
+        raise HTTPException(400, "empty or too wide CSV")
+    sla = SlaThresholds(min_precision=body.min_precision, max_psi=body.max_psi, max_null_rate=body.max_null_rate)
+    try:
+        return await run_in_threadpool(run_diagnostics, ref, prod, body.model_name, body.model_version, sla)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
+
 @api.get("/issues/{key}/state")
 def issue_state(key: str, _: FitClaims = Depends(require_fit), orch: Orchestrator = Depends(get_orchestrator)):
     return _state(orch, _key(key))

@@ -1,0 +1,82 @@
+# ModelAudit — Atlassian Forge app
+# Register once with `forge register` (writes app.id), then `forge deploy`, `forge install`.
+app:
+  runtime:
+    name: nodejs22.x
+  # id: ari:cloud:ecosystem::app/REPLACE-WITH-forge-register   <- written by `forge register`
+
+environment:
+  variables:
+    - REMOTE_BASE_URL   # public HTTPS URL of agent-backend, set with: forge variables set REMOTE_BASE_URL https://...
+
+modules:
+  # Assignable / @mentionable AI teammate, served by the remote A2A 1.0 agent.
+  rovo:agentConnector:
+    - key: modelaudit-agent-connector
+      name: ModelAudit
+      icon: resource:agent-resources;icons/modelaudit.svg
+      description: >-
+        ML incident forensics teammate. Reads the Confluence Model Card, runs drift and cohort slice-failure
+        analysis, asks for your decision, then creates the Jira follow-ups and updates the Model Card changelog.
+      productContexts:
+        - jira
+      protocols:
+        agent2Agent:
+          version: "1.0"
+          jsonRpcTransport:
+            endpoint: a2a-json-rpc
+            streaming: false
+            pushNotifications: true
+
+  endpoint:
+    - key: a2a-json-rpc
+      remote: modelaudit-agent
+      route:
+        path: /a2a/json-rpc
+
+  jira:issuePanel:
+    - key: modelaudit-issue-panel
+      title: ModelAudit
+      icon: resource:agent-resources;icons/modelaudit.svg
+      resource: modelaudit-ui
+      resolver:
+        function: resolver
+
+  jira:projectPage:
+    - key: modelaudit-project-page
+      title: ModelAudit
+      icon: resource:agent-resources;icons/modelaudit.svg
+      resource: modelaudit-ui
+      resolver:
+        function: resolver
+
+  function:
+    - key: resolver
+      handler: index.handler
+
+resources:
+  - key: modelaudit-ui
+    path: static/ui/dist
+  - key: agent-resources
+    path: resources
+
+remotes:
+  - key: modelaudit-agent
+    baseUrl: ${REMOTE_BASE_URL}
+    operations:
+      - compute
+    # Forward the signed-in user's token so the agent acts with that user's Jira/Confluence permissions.
+    auth:
+      appUserToken:
+        enabled: true
+
+permissions:
+  scopes:
+    - read:jira-work
+    - write:jira-work
+    - read:jira-user
+    - read:confluence-content.all
+    - write:confluence-content
+    - search:confluence
+    - read:confluence-space.summary
+    - storage:app

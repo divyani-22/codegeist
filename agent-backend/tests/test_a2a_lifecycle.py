@@ -170,12 +170,17 @@ def test_push_notifications_are_delivered(env):
     tid = out["result"]["task"]["id"]
     poll(env, tid, "TASK_STATE_INPUT_REQUIRED")
     deadline = time.time() + 3
-    while time.time() < deadline and len(received) < 2:
+    while time.time() < deadline and len(received) < 1:
         time.sleep(0.05)
     states = [p["statusUpdate"]["status"]["state"] for _, p in received]
-    assert "TASK_STATE_WORKING" in states and "TASK_STATE_INPUT_REQUIRED" in states
+    assert states == ["TASK_STATE_INPUT_REQUIRED"]  # only blocking/terminal states are pushed
     assert all(tok == "tok-1" for tok, _ in received)
-    assert [p["statusUpdate"]["final"] for _, p in received if p["statusUpdate"]["status"]["state"] == "TASK_STATE_INPUT_REQUIRED"] == [True]
+    rpc(env, "SendMessage", {"message": user_msg("Option C", task_id=tid)})
+    poll(env, tid, "TASK_STATE_COMPLETED")
+    deadline = time.time() + 3
+    while time.time() < deadline and len(received) < 2:
+        time.sleep(0.05)
+    assert [p["statusUpdate"]["status"]["state"] for _, p in received] == ["TASK_STATE_INPUT_REQUIRED", "TASK_STATE_COMPLETED"]
 
 
 def test_push_url_ssrf_guard():

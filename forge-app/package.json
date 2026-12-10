@@ -1,0 +1,24 @@
+{
+  "name": "modelaudit-forge-app",
+  "version": "1.0.0",
+  "private": true,
+  "description": "ModelAudit Forge app: Jira issue panel, project page, Rovo agent connector",
+  "main": "dist/index.js",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "build:ui": "npm --prefix static/ui run build",
+    "build:all": "npm run build && npm run build:ui",
+    "lint": "forge lint",
+    "test": "node --test --experimental-strip-types test/*.test.ts"
+  },
+  "dependencies": {
+    "@forge/api": "^7.0.0",
+    "@forge/kvs": "^2.1.4",
+    "@forge/resolver": "^2.0.2"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "typescript": "^5.6.0"
+  }
+}

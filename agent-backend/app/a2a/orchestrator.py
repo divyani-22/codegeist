@@ -130,8 +130,9 @@ class Orchestrator:
                 t.artifacts.extend(artifacts)
             self._persist()
             push, wire = t.push, t.wire()
-        if push:
-            self._pool.submit(self.notifier.notify, push, wire, state.terminal or state == TaskState.INPUT_REQUIRED)
+        # A2A push contract: call back when the task reaches a terminal or blocking state.
+        if push and (state.terminal or state == TaskState.INPUT_REQUIRED):
+            self._pool.submit(self.notifier.notify, push, wire, True)
 
     def get(self, task_id: str) -> TaskRecord:
         t = self._tasks.get(task_id)
