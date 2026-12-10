@@ -1,0 +1,109 @@
+"""A2A 1.0 JSON-RPC dispatcher (SendMessage / GetTask / CancelTask; legacy method names accepted)."""
+from __future__ import annotations
+
+import logging
+from typing import Any, Optional
+
+from fastapi import APIRouter, Depends, Request
+from fastapi.responses import JSONResponse
+
+from ..atlassian.client import Credentials
+from ..auth.fit_verifier import FitClaims, require_fit
+from .models import (
+    INVALID_PARAMS, INVALID_REQUEST, METHOD_ALIASES, METHOD_NOT_FOUND, PARSE_ERROR, PUSH_UNSUPPORTED,
+    UNSUPPORTED_OPERATION, JsonRpcRequest, RpcError,
+)
+from .orchestrator import Orchestrator
+from .models import TaskState
+
+log = logging.getLogger("modelaudit.rpc")
+router = APIRouter()
+
+
+def get_orchestrator(request: Request) -> Orchestrator:
+    return request.app.state.orchestrator
+
+
+def creds_from(request: Request, claims: FitClaims) -> Optional[Credentials]:
+    """Forge forwards the user's token as x-forge-oauth-user (needs auth.appUserToken in the manifest)."""
+    token = request.headers.get("x-forge-oauth-user")
+    cloud = claims.cloud_id
+    if not token or not cloud:
+        return None
+    cloud = cloud.rsplit("/", 1)[-1]
+    base = (claims.raw.get("app") or {}).get("apiBaseUrl") if isinstance(claims.raw.get("app"), dict) else None
+    return Credentials(token=token, cloud_id=cloud, jira_base=base)
+
+
+def _push_cfg(params: dict) -> Optional[dict]:
+    cfg = params.get("configuration") or {}
+    return cfg.get("taskPushNotificationConfig") or cfg.get("pushNotificationConfig") or None
+
+
+def _ok(rid: Any, result: Any) -> dict:
+    return {"jsonrpc": "2.0", "id": rid, "result": result}
+
+
+def _err(rid: Any, code: int, message: str, data: Any = None) -> dict:
+    e: dict = {"code": code, "message": message}
+    if data is not None:
+        e["data"] = data
+    return {"jsonrpc": "2.0", "id": rid, "error": e}
+
+
+def handle(orch: Orchestrator, req: JsonRpcRequest, creds: Optional[Credentials], claims: FitClaims) -> dict:
+    kind = METHOD_ALIASES.get(req.method)
+    if kind is None:
+        raise RpcError(METHOD_NOT_FOUND, f"method not found: {req.method}")
+    approver = claims.principal or "unknown user"
+    if creds:
+        try:
+            client = orch.client_factory(creds)
+            approver = client.myself() if client else approver
+        except Exception:
+            pass
+    p = req.params
+    if kind == "send":
+        msg = p.get("message")
+        if not isinstance(msg, dict) or not isinstance(msg.get("parts"), list) or not msg["parts"]:
+            raise RpcError(INVALID_PARAMS, "params.message with at least one part is required")
+        existing = orch._tasks.get(msg.get("taskId")) if msg.get("taskId") else None
+        if msg.get("taskId") and not existing:
+            orch.get(msg["taskId"])  # raises TaskNotFound
+        if not existing and msg.get("contextId"):  # follow-up in the same conversation without taskId
+            existing = next((t for t in orch._tasks.values()
+                             if t.context_id == msg["contextId"] and t.state == TaskState.INPUT_REQUIRED), None)
+        if existing:
+            return {"task": orch.respond(existing, msg, creds, approver).wire()}
+        return {"task": orch.submit(msg, creds, _push_cfg(p), approver).wire()}
+    if kind == "get":
+        return orch.get(str(p.get("id", ""))).wire()
+    if kind == "cancel":
+        return orch.cancel(str(p.get("id", ""))).wire()
+    if kind == "push_set":
+        cfg = p.get("taskPushNotificationConfig") or p.get("pushNotificationConfig") or p
+        orch.set_push(str(p.get("taskId") or p.get("id", "")), cfg)
+        return {"taskId": p.get("taskId") or p.get("id"), "pushNotificationConfig": {"url": cfg.get("url")}}
+    raise RpcError(UNSUPPORTED_OPERATION, "streaming is not enabled; use SendMessage and poll GetTask or register push notifications")
+
+
+@router.post("/a2a/json-rpc")
+async def json_rpc(request: Request, claims: FitClaims = Depends(require_fit),
+                   orch: Orchestrator = Depends(get_orchestrator)):
+    try:
+        body = await request.json()
+    except Exception:
+        return JSONResponse(_err(None, PARSE_ERROR, "parse error"))
+    if not isinstance(body, dict) or "method" not in body:
+        return JSONResponse(_err(body.get("id") if isinstance(body, dict) else None, INVALID_REQUEST, "invalid request"))
+    rid = body.get("id")
+    try:
+        req = JsonRpcRequest(**body)
+        from starlette.concurrency import run_in_threadpool
+        result = await run_in_threadpool(handle, orch, req, creds_from(request, claims), claims)
+        return JSONResponse(_ok(rid, result))
+    except RpcError as e:
+        return JSONResponse(_err(rid, e.code, e.message, e.data))
+    except Exception:
+        log.exception("unhandled rpc error")
+        return JSONResponse(_err(rid, -32603, "internal error"))

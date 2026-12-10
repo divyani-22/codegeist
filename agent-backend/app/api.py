@@ -1,0 +1,132 @@
+"""REST endpoints used by the Forge app (Custom UI via resolver -> invokeRemote). All require a FIT."""
+from __future__ import annotations
+
+import io
+from typing import Optional
+
+import pandas as pd
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
+from pydantic import BaseModel, Field
+from starlette.concurrency import run_in_threadpool
+
+from .a2a.models import RpcError, data_part, text_part
+from .a2a.orchestrator import Orchestrator
+from .a2a.router import creds_from, get_orchestrator
+from .atlassian.client import ISSUE_KEY
+from .auth.fit_verifier import FitClaims, require_fit
+from .datasets.scenarios import SCENARIOS, find_version, load_scenario_data
+from .ml.pipeline import run_diagnostics
+from .ml.schemas import SlaThresholds
+
+api = APIRouter(prefix="/api")
+MAX_CSV_BYTES = 8 * 1024 * 1024
+
+
+class DiagnoseBody(BaseModel):
+    summary: str = ""
+    description: str = ""
+    projectKey: Optional[str] = None
+    modelCard: Optional[dict] = None
+
+
+class DecisionBody(BaseModel):
+    decision: str = Field(pattern="^(rollback|patch_retrain|monitor)$")
+
+
+def _key(key: str) -> str:
+    if not ISSUE_KEY.match(key):
+        raise HTTPException(400, "invalid issue key")
+    return key
+
+
+def _state(orch: Orchestrator, key: str) -> dict:
+    t = orch.for_issue(key)
+    if not t:
+        return {"issueKey": key, "taskId": None, "state": "none", "report": None, "audit": [], "actions": []}
+    return {"issueKey": key, "taskId": t.id, "state": t.state.value,
+            "message": (t.status_message or {}).get("parts", [{}])[0].get("text", ""),
+            "report": t.report, "audit": t.audit, "actions": t.actions, "decision": t.decision,
+            "modelCard": t.model_card, "updated": t.updated}
+
+
+@api.get("/scenarios")
+def scenarios(_: FitClaims = Depends(require_fit)):
+    return [{"id": s.id, "modelName": s.model_name, "modelVersion": s.model_version, "description": s.description,
+             "sla": s.sla.model_dump()} for s in SCENARIOS.values()]
+
+
+@api.post("/diagnostics/scenario/{scenario_id}")
+async def scenario_report(scenario_id: str, _: FitClaims = Depends(require_fit)):
+    sc = SCENARIOS.get(scenario_id)
+    if not sc:
+        raise HTTPException(404, "unknown scenario")
+
+    def run():
+        ref, prod = load_scenario_data(sc.id)
+        return run_diagnostics(ref, prod, sc.model_name, sc.model_version, sc.sla, sc.features, sc.slice_columns, sc.id)
+    return await run_in_threadpool(run)
+
+
+async def _read_csv(f: UploadFile) -> pd.DataFrame:
+    raw = await f.read(MAX_CSV_BYTES + 1)
+    if len(raw) > MAX_CSV_BYTES:
+        raise HTTPException(413, f"{f.filename}: file larger than {MAX_CSV_BYTES // (1024 * 1024)} MB")
+    try:
+        df = pd.read_csv(io.BytesIO(raw))
+    except Exception:
+        raise HTTPException(400, f"{f.filename}: not a readable CSV")
+    if df.empty or len(df.columns) > 200:
+        raise HTTPException(400, f"{f.filename}: empty or too many columns")
+    return df
+
+
+@api.post("/diagnostics/csv")
+async def csv_report(reference: UploadFile = File(...), production: UploadFile = File(...),
+                     model_name: str = Form("Uploaded model"), model_version: str = Form("custom"),
+                     min_precision: float = Form(0.90), max_psi: float = Form(0.20), max_null_rate: float = Form(0.02),
+                     _: FitClaims = Depends(require_fit)):
+    ref, prod = await _read_csv(reference), await _read_csv(production)
+    sla = SlaThresholds(min_precision=min_precision, max_psi=max_psi, max_null_rate=max_null_rate)
+    try:
+        return await run_in_threadpool(run_diagnostics, ref, prod, model_name[:80], model_version[:20], sla)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
+
+@api.get("/issues/{key}/state")
+def issue_state(key: str, _: FitClaims = Depends(require_fit), orch: Orchestrator = Depends(get_orchestrator)):
+    return _state(orch, _key(key))
+
+
+@api.post("/issues/{key}/diagnose")
+def diagnose(key: str, body: DiagnoseBody, request: Request, claims: FitClaims = Depends(require_fit),
+             orch: Orchestrator = Depends(get_orchestrator)):
+    jira = {"issueKey": _key(key), "summary": body.summary, "description": body.description,
+            "projectKey": body.projectKey, "modelCard": body.modelCard}
+    msg = {"messageId": "panel", "role": "ROLE_USER",
+           "parts": [{"text": f"{body.summary}\n{body.description}"}, data_part({"jira": jira})]}
+    try:
+        orch.submit(msg, creds_from(request, claims), None, claims.principal or "unknown user", source="panel")
+    except RpcError as e:
+        raise HTTPException(400, e.message)
+    return _state(orch, key)
+
+
+@api.post("/issues/{key}/decision")
+def decision(key: str, body: DecisionBody, request: Request, claims: FitClaims = Depends(require_fit),
+             orch: Orchestrator = Depends(get_orchestrator)):
+    t = orch.for_issue(_key(key))
+    if not t:
+        raise HTTPException(404, "no analysis for this issue")
+    creds = creds_from(request, claims)
+    approver = claims.principal or "unknown user"
+    if creds:
+        try:
+            approver = orch.client_factory(creds).myself()
+        except Exception:
+            pass
+    try:
+        orch.decide(t.id, body.decision, creds, approver, via="issue panel")
+    except RpcError as e:
+        raise HTTPException(409, e.message)
+    return _state(orch, key)

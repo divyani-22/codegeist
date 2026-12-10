@@ -1,0 +1,65 @@
+"""A2A push notifications: POST task status updates to the caller-supplied webhook."""
+from __future__ import annotations
+
+import ipaddress
+import logging
+import socket
+import time
+from typing import Optional
+from urllib.parse import urlparse
+
+import httpx
+
+log = logging.getLogger("modelaudit.push")
+
+
+def validate_push_url(url: str, allow_insecure: bool = False) -> str:
+    """Reject non-HTTPS and private/loopback targets (SSRF guard) unless explicitly in dev mode."""
+    u = urlparse(url)
+    if u.scheme not in ("https", "http") or not u.hostname:
+        raise ValueError("push notification url must be http(s)")
+    if allow_insecure:
+        return url
+    if u.scheme != "https":
+        raise ValueError("push notification url must use https")
+    try:
+        infos = socket.getaddrinfo(u.hostname, u.port or 443, proto=socket.IPPROTO_TCP)
+    except socket.gaierror as e:
+        raise ValueError(f"cannot resolve push host: {e}") from e
+    for info in infos:
+        ip = ipaddress.ip_address(info[4][0])
+        if ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved or ip.is_multicast:
+            raise ValueError("push notification url resolves to a non-public address")
+    return url
+
+
+class PushNotifier:
+    def __init__(self, timeout: float = 10.0, retries: int = 3, backoff: float = 0.5,
+                 client: Optional[httpx.Client] = None):
+        self.timeout, self.retries, self.backoff = timeout, retries, backoff
+        self.client = client or httpx.Client(timeout=timeout)
+        self.sent: list[dict] = []  # delivery log, useful for tests/diagnostics
+
+    def notify(self, config: dict, task: dict, final: bool) -> bool:
+        url, token = config.get("url"), config.get("token")
+        if not url:
+            return False
+        payload = {"statusUpdate": {"taskId": task["id"], "contextId": task["contextId"],
+                                    "status": task["status"], "final": final}}
+        headers = {"content-type": "application/json"}
+        if token:
+            headers["X-A2A-Notification-Token"] = token
+        auth = config.get("authentication") or {}
+        if auth.get("credentials"):
+            headers["Authorization"] = f"{auth.get('scheme', 'Bearer')} {auth['credentials']}"
+        for attempt in range(self.retries):
+            try:
+                r = self.client.post(url, json=payload, headers=headers)
+                if r.status_code < 300:
+                    self.sent.append({"url": url, "state": task["status"]["state"]})
+                    return True
+                log.warning("push to %s -> %s", urlparse(url).netloc, r.status_code)
+            except httpx.HTTPError as e:
+                log.warning("push to %s failed: %s", urlparse(url).netloc, type(e).__name__)
+            time.sleep(self.backoff * (2 ** attempt))
+        return False
