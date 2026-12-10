@@ -124,3 +124,11 @@ def test_ssrf_guard_and_optional_allowlist():
         validate_push_url("https://evil.example.com/x", allowed_suffixes=["atlassian.com"])
     with pytest.raises(ValueError, match="allowlist"):
         validate_push_url("https://atlassian.com.evil.io/x", allowed_suffixes=["atlassian.com"])
+
+
+def test_issue_key_is_found_anywhere_in_the_message():
+    from app.a2a.models import find_issue_key, find_issue_id
+    assert find_issue_key({"parts": [{"text": "FraudShield dropped"}], "metadata": {"issue": {"key": "MI-3"}}}) == "MI-3"
+    assert find_issue_key({"parts": [{"text": "see https://x.atlassian.net/browse/ML-12 now"}]}) == "ML-12"
+    assert find_issue_key({"parts": [{"text": "[ML-ALERT] precision dropped 9.2% in v2.4"}]}) is None
+    assert find_issue_id({"parts": [{"data": {"issue": "ari:cloud:jira:abc:issue/10003"}}]}) == "10003"

@@ -91,3 +91,48 @@ def message_data(message: dict) -> dict:
         if isinstance(p, dict) and (d := part_data(p)):
             merged.update(d)
     return merged
+
+
+_KEY_RE = r"\b[A-Z][A-Z0-9_]{1,19}-\d{1,7}\b"
+
+
+def _walk(o, path=""):
+    """Yield (path, scalar) for every scalar inside nested dicts/lists."""
+    if isinstance(o, dict):
+        for k, v in o.items():
+            yield from _walk(v, f"{path}/{k}")
+    elif isinstance(o, list):
+        for i, v in enumerate(o):
+            yield from _walk(v, f"{path}[{i}]")
+    elif isinstance(o, (str, int)) and not isinstance(o, bool):
+        yield path, o
+
+
+def find_issue_key(message: dict) -> Optional[str]:
+    """The Jira issue key anywhere in the message (explicit key fields first, then any `ABC-123` in any string,
+    including URLs such as .../browse/MI-3)."""
+    import re
+    items = list(_walk(message))
+    for path, v in items:
+        if isinstance(v, str) and re.search(r"(issue_?key|issue/key|/key)$", path, re.I) and re.fullmatch(_KEY_RE, v.strip()):
+            return v.strip()
+    for _, v in items:
+        if isinstance(v, str) and (m := re.search(_KEY_RE, v)):
+            return m.group(0)
+    return None
+
+
+def find_issue_id(message: dict) -> Optional[str]:
+    """A numeric Jira issue id (e.g. from an ARI `.../issue/10003` or an `issueId` field), if present."""
+    import re
+    for path, v in _walk(message):
+        if re.search(r"issue_?id$", path, re.I) and re.fullmatch(r"\d{3,12}", str(v)):
+            return str(v)
+        if isinstance(v, str) and (m := re.search(r"issue/(\d{3,12})\b", v)):
+            return m.group(1)
+    return None
+
+
+def message_shape(message: dict) -> str:
+    """Structure only (field paths, never values) - safe to log."""
+    return ",".join(sorted({p.split("[")[0] if p.count("/") < 1 else "/".join(p.replace("[", "/").replace("]", "").split("/")[:4]) for p, _ in _walk(message)}))[:600]

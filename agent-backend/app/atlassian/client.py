@@ -70,6 +70,11 @@ class AtlassianClient:
     def get_issue(self, key: str) -> dict:
         return self._req("GET", f"{self.c.jira}/rest/api/3/issue/{self.check_key(key)}?fields=summary,description,project,issuetype,labels")
 
+    def issue_key_for_id(self, issue_id: str) -> Optional[str]:
+        if not str(issue_id).isdigit():
+            raise ValueError("issue id must be numeric")
+        return (self._req("GET", f"{self.c.jira}/rest/api/3/issue/{int(issue_id)}?fields=summary") or {}).get("key")
+
     def myself(self) -> str:
         return (self._req("GET", f"{self.c.jira}/rest/api/3/myself") or {}).get("displayName", "unknown user")
 

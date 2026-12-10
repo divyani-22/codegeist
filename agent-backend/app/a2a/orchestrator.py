@@ -16,7 +16,7 @@ from ..ml.pipeline import run_diagnostics
 from ..ml.schemas import DiagnosticReport, SlaThresholds
 from .models import (
     INVALID_PARAMS, TASK_NOT_CANCELABLE, TASK_NOT_FOUND, UNSUPPORTED_OPERATION, RpcError, TaskState,
-    agent_message, message_data, message_text, new_id, now, text_part,
+    agent_message, find_issue_id, find_issue_key, message_data, message_shape, message_text, new_id, now, text_part,
 )
 from .push_notifier import PushNotifier, validate_push_url
 from .remediation import ActionResult, execute_option, parse_decision
@@ -176,8 +176,14 @@ class Orchestrator:
         if not isinstance(ctx, dict):
             ctx = {}
         text = message_text(message)
-        from re import search
-        key = ctx.get("issueKey") or (m.group(0) if (m := search(r"\b[A-Z][A-Z0-9_]+-\d+\b", text)) else None)
+        key = ctx.get("issueKey") or find_issue_key(message)
+        if not key and creds and (iid := find_issue_id(message)):  # resolve a numeric issue id to its key
+            try:
+                client = self.client_factory(creds)
+                key = client.issue_key_for_id(iid) if client else None
+            except Exception:
+                log.warning("could not resolve issue id to a key")
+        log.info("task message shape=%s issue_key_found=%s", message_shape(message), bool(key))
         if key and not ISSUE_KEY.match(str(key)):
             raise RpcError(INVALID_PARAMS, "invalid issue key")
         t = TaskRecord(id=new_id(), context_id=message.get("contextId") or new_id(), issue_key=key,

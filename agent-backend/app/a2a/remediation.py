@@ -48,9 +48,13 @@ def execute_option(
 ) -> list[ActionResult]:
     """Runs every step independently so one failure doesn't hide the others."""
     results: list[ActionResult] = []
-    if client is None or not issue_key:
+    if client is None:
         return [ActionResult("Apply remediation in Jira/Confluence", False,
                              "no Atlassian credentials forwarded; decision recorded only", skipped=True)]
+    if not issue_key:
+        return [ActionResult("Apply remediation in Jira/Confluence", False,
+                             "the Jira issue key was not part of the request, so nothing could be attached to an issue; "
+                             "decision recorded only. Mention the key (for example MI-3) in your message.", skipped=True)]
 
     def step(name: str, fn) -> None:
         try:
