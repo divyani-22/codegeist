@@ -67,15 +67,15 @@ def handle(orch: Orchestrator, req: JsonRpcRequest, creds: Optional[Credentials]
     kind = METHOD_ALIASES.get(req.method)
     if kind is None:
         raise RpcError(METHOD_NOT_FOUND, f"method not found: {req.method}")
-    approver = claims.principal or "unknown user"
-    if creds:
-        try:
-            client = orch.client_factory(creds)
-            approver = client.myself() if client else approver
-        except Exception:
-            pass
     p = req.params
+    approver = claims.principal or "unknown user"
     if kind == "send":
+        if creds:  # resolve the human's display name only when a decision may be recorded (not on every GetTask poll)
+            try:
+                client = orch.client_factory(creds)
+                approver = client.myself() if client else approver
+            except Exception:
+                pass
         msg = p.get("message")
         if not isinstance(msg, dict) or not isinstance(msg.get("parts"), list) or not msg["parts"]:
             raise RpcError(INVALID_PARAMS, "params.message with at least one part is required")
