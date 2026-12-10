@@ -15,7 +15,7 @@ def build_agent_card(settings: Settings) -> dict:
             "url": f"{settings.public_base_url.rstrip('/')}/a2a/json-rpc",
         }],
         "provider": {"organization": "ModelAudit", "url": settings.public_base_url},
-        "capabilities": {"streaming": False, "pushNotifications": True, "extensions": []},
+        "capabilities": {"streaming": False, "pushNotifications": False, "extensions": []},
         "securitySchemes": {"forgeInvocationToken": {"httpAuthSecurityScheme": {"scheme": "Bearer", "bearerFormat": "JWT"}}},
         "securityRequirements": [{"schemes": {"forgeInvocationToken": {"list": []}}}],
         "defaultInputModes": ["text/plain", "application/json"],

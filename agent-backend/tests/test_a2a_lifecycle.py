@@ -43,7 +43,7 @@ def poll(env, tid, want, timeout=10):
 
 def test_agent_card_declares_push_and_a2a_1_0(env):
     card = env.client.get("/.well-known/agent-card.json").json()
-    assert card["capabilities"]["pushNotifications"] is True
+    assert card["capabilities"]["pushNotifications"] is False
     assert card["supportedInterfaces"][0]["protocolVersion"] == "1.0"
     assert card["supportedInterfaces"][0]["url"] == "https://agent.example.com/a2a/json-rpc"
 

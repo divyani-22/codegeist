@@ -24,7 +24,7 @@ flowchart LR
   subgraph Forge["Forge app (Node 22)"]
     RES[Resolvers<br/>kvs: seed + cache]
     SEED[Seeder service]
-    CONN[rovo:agentConnector<br/>A2A 1.0 JSON-RPC<br/>pushNotifications: true]
+    CONN[rovo:agentConnector<br/>A2A 1.0 JSON-RPC<br/>GetTask polling (push implemented, see below)]
   end
   subgraph Remote["agent-backend (FastAPI, Docker)"]
     FIT[FIT JWT verifier<br/>Atlassian JWKS]
