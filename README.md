@@ -153,7 +153,7 @@ Requirement: this manifest uses `rovo:agent.skills` and `rovo:skill.source`, whi
 
 * The ledger chains `entryHash = SHA-256(index|timestamp|issueKey|actor|eventType|payloadHash|prevHash)` from a genesis hash of 64 zeros. It is tamper-**evident** (any edit, removal or reorder fails verification), not tamper-proof: someone with write access to the app's storage could rebuild a whole chain.
 * Events come from state the Forge side observes, so an agent run nobody opens in the panel is recorded the next time it is viewed or when an MCP tool reads the issue state.
-* The Teamwork Graph query is best-effort against a schema that is still evolving; `read:graph:jira` is the Teamwork Graph scope this CLI offers (it asks admins for org-wide read access).
+* The Teamwork Graph query is best-effort against a schema that is still evolving; the manifest declares `read:graph:user:atlassian` and `read:graph:team:atlassian`, both in the Teamwork Graph scope list shipped with `@forge/manifest` 13.10.0 (they may ask admins for org-wide read access).
 * `app.rovo` (tag, description, keywords) is **not** in the manifest schema of any `@forge/manifest` release up to 13.10.0 (bundled in CLI 16.1.0): validation fails with "app should NOT have additional property 'rovo'". It is therefore not set, because it would block `forge lint` and `forge deploy`. Re-check it when Atlassian publishes the schema.
 
 ## What is real, and what is not

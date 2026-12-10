@@ -194,5 +194,6 @@ permissions:
     - read:space:confluence
     - read:page:confluence
     - write:page:confluence
-    - read:graph:jira
+    - read:graph:user:atlassian
+    - read:graph:team:atlassian
     - storage:app
