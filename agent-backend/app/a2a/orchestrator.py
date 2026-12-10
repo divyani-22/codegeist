@@ -171,7 +171,7 @@ class Orchestrator:
 
     # --------------------------------------------------------------- submit
     def submit(self, message: dict, creds: Optional[Credentials] = None, push: Optional[dict] = None,
-               approver: str = "unknown user", source: str = "a2a") -> TaskRecord:
+               approver: str = "unknown user", source: str = "a2a", push_tokens: tuple = ()) -> TaskRecord:
         ctx = message_data(message).get("jira") or {}
         if not isinstance(ctx, dict):
             ctx = {}
@@ -184,7 +184,7 @@ class Orchestrator:
                        project_key=ctx.get("projectKey"), source=source)
         if push:
             t.push = self._valid_push(push)
-        t.push_bearer = (creds.push_tokens or (creds.token,)) if creds else None
+        t.push_bearer = push_tokens or ((creds.push_tokens or (creds.token,)) if creds else None)
         user_msg = dict(message, taskId=t.id, contextId=t.context_id)
         t.history.append(user_msg)
         with self._lock:

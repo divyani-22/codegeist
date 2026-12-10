@@ -27,6 +27,7 @@ class FitClaims:
     principal: Optional[str] = None
     installation_id: Optional[str] = None
     context: dict[str, Any] = field(default_factory=dict)
+    push_tokens: tuple = ()  # tokens usable for push callbacks (set per request by the router, never persisted)
 
     @classmethod
     def from_payload(cls, p: dict[str, Any]) -> "FitClaims":

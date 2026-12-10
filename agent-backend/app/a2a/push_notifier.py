@@ -76,7 +76,7 @@ class PushNotifier:
         if forge_oauth_token and host_matches(host, ATLASSIAN_SUFFIXES):  # then our Forge OAuth tokens, Atlassian hosts only
             toks = [forge_oauth_token] if isinstance(forge_oauth_token, str) else list(forge_oauth_token)
             for i, t in enumerate(dict.fromkeys(t for t in toks if t)):
-                candidates.append(f"Bearer {t}")
+                candidates.append(f"{scheme} {t}")
                 kinds.append("forge-oauth-%d" % i)
         if not candidates:
             candidates.append(None)

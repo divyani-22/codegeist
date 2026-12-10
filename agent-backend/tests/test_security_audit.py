@@ -78,6 +78,17 @@ def test_forge_oauth_token_only_goes_to_atlassian_hosts():
     assert "authorization" not in sent[1].headers and "authorization" not in sent[2].headers
 
 
+def test_forge_token_scheme_requested_by_jira_is_honoured():
+    sent, n = _capture()
+    cfg = {"url": "https://a2a.atlassian.com/v1/forge/callback/push/x", "authentication": {"scheme": "ForgeToken"}}
+    n.notify(cfg, TASK, True, forge_oauth_token=("SYS", "USER"))
+    assert sent[0].headers["authorization"] == "ForgeToken SYS"
+    sent2, n2 = _capture()
+    n2.notify({"url": "https://hooks.attacker.io/h", "authentication": {"scheme": "ForgeToken"}}, TASK, True,
+              forge_oauth_token=("SYS", "USER"))
+    assert "authorization" not in sent2[0].headers
+
+
 def test_caller_registered_credentials_take_precedence():
     sent, n = _capture()
     n.notify({"url": "https://api.atlassian.com/h", "authentication": {"scheme": "Bearer", "credentials": "CALLER"}},

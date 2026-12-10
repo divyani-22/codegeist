@@ -8,6 +8,7 @@ from fastapi import APIRouter, Depends, Request
 from fastapi.responses import JSONResponse
 
 from ..atlassian.client import Credentials
+from ..config import Settings, get_settings
 from ..auth.fit_verifier import FitClaims, require_fit
 from .models import (
     INVALID_PARAMS, INVALID_REQUEST, METHOD_ALIASES, METHOD_NOT_FOUND, PARSE_ERROR, PUSH_UNSUPPORTED,
@@ -89,8 +90,10 @@ def handle(orch: Orchestrator, req: JsonRpcRequest, creds: Optional[Credentials]
             existing = next((t for t in orch._tasks.values()
                              if t.context_id == msg["contextId"] and t.state == TaskState.INPUT_REQUIRED), None)
         if existing:
+            if claims.push_tokens:
+                existing.push_bearer = claims.push_tokens
             return {"task": orch.respond(existing, msg, creds, approver).wire()}
-        return {"task": orch.submit(msg, creds, _push_cfg(p), approver).wire()}
+        return {"task": orch.submit(msg, creds, _push_cfg(p), approver, push_tokens=claims.push_tokens).wire()}
     if kind == "get":
         return orch.get(str(p.get("id", ""))).wire()
     if kind == "cancel":
@@ -104,7 +107,14 @@ def handle(orch: Orchestrator, req: JsonRpcRequest, creds: Optional[Credentials]
 
 @router.post("/a2a/json-rpc")
 async def json_rpc(request: Request, claims: FitClaims = Depends(require_fit),
-                   orch: Orchestrator = Depends(get_orchestrator)):
+                   orch: Orchestrator = Depends(get_orchestrator), settings: Settings = Depends(get_settings)):
+    sys_tok, user_tok = request.headers.get("x-forge-oauth-system"), request.headers.get("x-forge-oauth-user")
+    toks = [t for t in (sys_tok, user_tok) if t]
+    auth_h = request.headers.get("authorization", "")
+    if settings.push_fit_fallback and auth_h.lower().startswith("bearer "):
+        toks.append(auth_h[7:].strip())  # last resort, see Settings.push_fit_fallback
+    claims.push_tokens = tuple(toks)
+    log.info("forge tokens received: system=%s user=%s", bool(sys_tok), bool(user_tok))
     try:
         body = await request.json()
     except Exception:

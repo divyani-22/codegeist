@@ -24,6 +24,9 @@ class Settings(BaseSettings):
     push_timeout_seconds: float = 10.0
     # Optional: comma-separated host suffixes push webhooks must match (e.g. "atlassian.com,atlassian.net"). Empty = any public https host.
     push_allowed_hosts: str = ""
+    # Experimental, off by default: if Atlassian rejects the Forge OAuth tokens on a push callback, also try the
+    # inbound Forge Invocation Token as the last candidate (only ever sent to atlassian.com / atlassian.net hosts).
+    push_fit_fallback: bool = False
     data_dir: Optional[str] = None  # persist task state as JSON when set
 
     @field_validator("forge_app_id")
