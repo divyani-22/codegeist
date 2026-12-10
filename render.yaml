@@ -6,7 +6,7 @@ services:
     rootDir: agent-backend
     dockerfilePath: ./Dockerfile
     healthCheckPath: /health
-    plan: starter            # always-on; the free plan sleeps and makes Jira's first call time out
+    plan: free               # free tier sleeps after ~15 min idle: open /health ~1 min before a demo. Use "starter" for always-on
     envVars:
       - key: ENVIRONMENT
         value: production
