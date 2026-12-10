@@ -85,15 +85,25 @@ export async function findPageByTitle(title: string): Promise<{ id: string; url:
   return r ? { id: r.id, url: (d._links?.base ?? '') + (r._links?.webui ?? '') } : undefined;
 }
 
+async function spaceIdForKey(spaceKey: string): Promise<string> {
+  const res = await api.asUser().requestConfluence(route`/wiki/api/v2/spaces?keys=${spaceKey}&limit=1`);
+  if (!res.ok) throw new ConfluenceError(res.status, 'Look up space');
+  const d = (await res.json()) as { results: { id: string }[] };
+  if (!d.results[0]) throw new ConfluenceError(404, 'Look up space');
+  return d.results[0].id;
+}
+
+/** Creates a page with the v2 API (the v1 create endpoint now answers 410 Gone). */
 async function createPage(spaceKey: string, title: string, storageHtml: string): Promise<{ id: string; url: string }> {
-  const res = await api.asUser().requestConfluence(route`/wiki/rest/api/content`, {
+  const spaceId = await spaceIdForKey(spaceKey);
+  const res = await api.asUser().requestConfluence(route`/wiki/api/v2/pages`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-    body: JSON.stringify({ type: 'page', title, space: { key: spaceKey }, body: { storage: { value: storageHtml, representation: 'storage' } } }),
+    body: JSON.stringify({ spaceId, status: 'current', title, body: { representation: 'storage', value: storageHtml } }),
   });
   if (!res.ok) throw new ConfluenceError(res.status, 'Create Model Card');
-  const d = (await res.json()) as { id: string; _links: { base: string; webui: string } };
-  return { id: d.id, url: d._links.base + d._links.webui };
+  const d = (await res.json()) as { id: string; _links?: { base?: string; webui?: string } };
+  return { id: d.id, url: (d._links?.base ?? '') + (d._links?.webui ?? '') };
 }
 
 /** Tries each candidate space until one lets this user add pages (403/404 = no permission, try the next). */

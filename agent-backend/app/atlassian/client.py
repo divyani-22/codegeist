@@ -134,7 +134,7 @@ class AtlassianClient:
                          sla=parse_model_card(pg["body"]["storage"]["value"]))
 
     def append_changelog(self, page_id: str, entry_html: str) -> None:
-        pg = self._req("GET", f"{self.c.confluence}/wiki/rest/api/content/{int(page_id)}?expand=body.storage,version")
+        pg = self._req("GET", f"{self.c.confluence}/wiki/api/v2/pages/{int(page_id)}", params={"body-format": "storage"})
         body = pg["body"]["storage"]["value"]
         row = f"<tr>{entry_html}</tr>"
         head = "ModelAudit changelog</h2>"
@@ -146,7 +146,7 @@ class AtlassianClient:
         else:
             body += (f"<h2>{head}<table><tbody><tr><th>Time (UTC)</th><th>Event</th><th>Details</th></tr>"
                      f"{row}</tbody></table>")
-        self._req("PUT", f"{self.c.confluence}/wiki/rest/api/content/{int(page_id)}", json={
-            "id": str(page_id), "type": "page", "title": pg["title"],
+        self._req("PUT", f"{self.c.confluence}/wiki/api/v2/pages/{int(page_id)}", json={
+            "id": str(page_id), "status": "current", "title": pg["title"],
             "version": {"number": pg["version"]["number"] + 1},
-            "body": {"storage": {"value": body, "representation": "storage"}}})
+            "body": {"representation": "storage", "value": body}})
