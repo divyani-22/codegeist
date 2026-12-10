@@ -106,6 +106,19 @@ def handle(orch: Orchestrator, req: JsonRpcRequest, creds: Optional[Credentials]
         if not existing and msg.get("contextId"):  # follow-up in the same conversation without taskId
             existing = next((t for t in orch._tasks.values()
                              if t.context_id == msg["contextId"] and t.state == TaskState.INPUT_REQUIRED), None)
+        if not existing and not msg.get("taskId"):
+            # Jira may send the user's reply as a brand-new message with no task or context id. If it reads as a
+            # decision, resume the waiting task for the same issue (or the most recent one waiting for input).
+            from .models import find_issue_key, message_data, message_text
+            from .remediation import parse_decision
+            if parse_decision(message_text(msg), message_data(msg)):
+                key = find_issue_key(msg)
+                waiting = [t for t in orch._tasks.values()
+                           if t.state == TaskState.INPUT_REQUIRED and (not key or t.issue_key == key)]
+                if waiting:
+                    existing = max(waiting, key=lambda t: t.updated)
+        log.info("send: taskId=%s contextId=%s resumes_waiting_task=%s", bool(msg.get("taskId")),
+                 bool(msg.get("contextId")), bool(existing))
         if existing:
             if claims.push_tokens:
                 existing.push_bearer = claims.push_tokens

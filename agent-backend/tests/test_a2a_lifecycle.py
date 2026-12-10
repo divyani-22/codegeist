@@ -98,6 +98,15 @@ def test_follow_up_by_context_id_without_task_id(env):
     assert any(c[0] == "comment" for c in env.fake.calls)
 
 
+def test_decision_reply_with_no_ids_resumes_the_waiting_task(env):
+    task = start(env)
+    poll(env, task["id"], "TASK_STATE_INPUT_REQUIRED")
+    # Jira sends the reply as a fresh message: no taskId, a different contextId, no model name in the text.
+    out = rpc(env, "SendMessage", {"message": user_msg("Proceed with Option B for ML-12", context_id="brand-new-ctx")})
+    assert out["result"]["task"]["id"] == task["id"]
+    poll(env, task["id"], "TASK_STATE_COMPLETED")
+
+
 def test_ambiguous_reply_keeps_input_required(env):
     task = start(env)
     poll(env, task["id"], "TASK_STATE_INPUT_REQUIRED")
