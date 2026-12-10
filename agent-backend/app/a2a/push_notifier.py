@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import ipaddress
 import logging
+import re
 import socket
 import time
 from typing import Optional, Sequence, Union
@@ -67,17 +68,24 @@ class PushNotifier:
         auth = config.get("authentication") or {}
         host = urlparse(url).hostname or ""
         candidates: list[Optional[str]] = []
-        if auth.get("credentials"):
-            candidates.append(f"{auth.get('scheme', 'Bearer')} {auth['credentials']}")
-        elif forge_oauth_token and host_matches(host, ATLASSIAN_SUFFIXES):
+        kinds: list[str] = []
+        scheme = auth.get("scheme") or (auth.get("schemes") or ["Bearer"])[0]
+        if auth.get("credentials"):  # what the caller registered always goes first
+            candidates.append(f"{scheme} {auth['credentials']}")
+            kinds.append("registered")
+        if forge_oauth_token and host_matches(host, ATLASSIAN_SUFFIXES):  # then our Forge OAuth tokens, Atlassian hosts only
             toks = [forge_oauth_token] if isinstance(forge_oauth_token, str) else list(forge_oauth_token)
-            candidates.extend(f"Bearer {t}" for t in dict.fromkeys(t for t in toks if t))
+            for i, t in enumerate(dict.fromkeys(t for t in toks if t)):
+                candidates.append(f"Bearer {t}")
+                kinds.append("forge-oauth-%d" % i)
         if not candidates:
             candidates.append(None)
-        log.info("push to %s: config keys=%s, auth candidates=%d", host, sorted(config.keys()), len(candidates))
+            kinds.append("none")
+        log.info("push to %s: config keys=%s auth keys=%s scheme=%s try=%s", host, sorted(config.keys()),
+                 sorted(auth.keys()) if isinstance(auth, dict) else type(auth).__name__, scheme, kinds)
         for attempt in range(self.retries):
             auth_failed = True
-            for cand in candidates:
+            for kind, cand in zip(kinds, candidates):
                 headers = dict(base_headers)
                 if cand:
                     headers["Authorization"] = cand
@@ -90,7 +98,9 @@ class PushNotifier:
                 if r.status_code < 300:
                     self.sent.append({"url": url, "state": task["status"]["state"]})
                     return True
-                log.warning("push to %s -> %s %s", host, r.status_code, (r.text or "")[:200].replace("\n", " "))
+                m = re.search(r"<title>(.*?)</title>", r.text or "", re.S | re.I)
+                log.warning("push to %s using %s -> %s %s", host, kind, r.status_code,
+                            (m.group(1) if m else (r.text or ""))[:160].strip().replace("\n", " "))
                 if r.status_code not in (401, 403):
                     auth_failed = False
             if auth_failed:
