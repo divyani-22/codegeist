@@ -35,6 +35,23 @@ def _atlassian_base(url: object) -> Optional[str]:
     return url if u.scheme == "https" and host_matches(u.hostname or "", ATLASSIAN_SUFFIXES) else None
 
 
+_UUID = r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}"
+
+
+def resolve_cloud_id(claims: FitClaims) -> Optional[str]:
+    """The site id from the signed FIT: context.cloudId, else an ARI/URL inside the verified claims
+    (never from the request body)."""
+    import re
+    if claims.cloud_id:
+        return str(claims.cloud_id).rsplit("/", 1)[-1]
+    app = claims.raw.get("app")
+    for text in ([app.get("apiBaseUrl")] if isinstance(app, dict) else []) + [str(v) for v in claims.context.values()]:
+        m = re.search(r"/ex/(?:jira|confluence)/(" + _UUID + ")", str(text)) or re.search(r"ari:cloud:[a-z-]+::(?:site|workspace)/(" + _UUID + ")", str(text))
+        if m:
+            return m.group(1)
+    return None
+
+
 def creds_from(request: Request, claims: FitClaims) -> Optional[Credentials]:
     """Forge forwards OAuth tokens as x-forge-oauth-user / x-forge-oauth-system (manifest remotes[].auth).
     Prefer the user's token so writes carry that person's permissions; fall back to the app token.
@@ -42,7 +59,7 @@ def creds_from(request: Request, claims: FitClaims) -> Optional[Credentials]:
     user_tok = request.headers.get("x-forge-oauth-user")
     system_tok = request.headers.get("x-forge-oauth-system")
     token = user_tok or system_tok
-    cloud = claims.cloud_id
+    cloud = resolve_cloud_id(claims)
     if not token or not cloud:
         return None
     app = claims.raw.get("app")
@@ -114,7 +131,10 @@ async def json_rpc(request: Request, claims: FitClaims = Depends(require_fit),
     if settings.push_fit_fallback and auth_h.lower().startswith("bearer "):
         toks.append(auth_h[7:].strip())  # last resort, see Settings.push_fit_fallback
     claims.push_tokens = tuple(toks)
-    log.info("forge tokens received: system=%s user=%s", bool(sys_tok), bool(user_tok))
+    app_claim = claims.raw.get("app")
+    log.info("forge tokens received: system=%s user=%s cloud_resolved=%s fit_keys=%s context_keys=%s app_keys=%s",
+             bool(sys_tok), bool(user_tok), bool(resolve_cloud_id(claims)), sorted(claims.raw.keys()),
+             sorted(claims.context.keys()), sorted(app_claim.keys()) if isinstance(app_claim, dict) else None)
     try:
         body = await request.json()
     except Exception:
