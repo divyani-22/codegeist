@@ -1,0 +1,7 @@
+_references/
+node_modules/
+.venv/
+dist/
+.env
+__pycache__/
+.pytest_cache/
