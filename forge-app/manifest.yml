@@ -91,4 +91,5 @@ permissions:
     - write:confluence-content
     - search:confluence
     - read:confluence-space.summary
+    - read:space:confluence
     - storage:app
