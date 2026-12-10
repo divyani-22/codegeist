@@ -158,8 +158,11 @@ def analyze_categorical(name: str, ref: pd.Series, prod: pd.Series, sla: SlaThre
     js = float(jensenshannon(rp, pp, base=2) ** 2) if r.sum() and p.sum() else 0.0
     unseen = sorted(c for i, c in enumerate(cats) if r[i] == 0 and p[i] > 0 and c != NULL_LABEL)
     delta = null_prod - null_ref
-    top = sorted(range(len(cats)), key=lambda i: -(r[i] + p[i]))[:8]
-    top = sorted(top, key=lambda i: cats[i])
+    # Show the most-drifted categories (NULL and unseen values always included), NULL first, rest alphabetical.
+    must = [i for i, c in enumerate(cats) if c == NULL_LABEL or (r[i] == 0 and p[i] > 0)]
+    by_shift = sorted(range(len(cats)), key=lambda i: -abs(rp[i] - pp[i]))
+    top = list(dict.fromkeys(must + by_shift))[:8]
+    top = sorted(top, key=lambda i: (cats[i] != NULL_LABEL, cats[i]))
     return FeatureDrift(
         feature=name, kind="categorical", psi=_safe(psi), test_name="Chi2", test_statistic=_safe(chi2),
         p_value=_safe(pval, 6), js_divergence=_safe(js),

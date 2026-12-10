@@ -1,0 +1,38 @@
+/* Atlassian Design System palette, type and shape tokens (light theme). No external fonts or assets. */
+:root {
+  --ds-surface: #ffffff;
+  --ds-surface-sunken: #f7f8f9;
+  --ds-surface-hover: #f1f2f4;
+  --ds-border: #dcdfe4;
+  --ds-text: #172b4d;
+  --ds-text-subtle: #44546f;
+  --ds-text-subtlest: #626f86;
+
+  --ds-brand: #0c66e4;
+  --ds-brand-hover: #0055cc;
+  --ds-brand-subtle: #e9f2ff;
+
+  --ds-danger-text: #ae2e24;
+  --ds-danger-bg: #ffeceb;
+  --ds-danger-border: #f87168;
+  --ds-warning-text: #974f0c;
+  --ds-warning-bg: #fff7d6;
+  --ds-warning-border: #f5cd47;
+  --ds-success-text: #216e4e;
+  --ds-success-bg: #dcfff1;
+  --ds-success-border: #4bce97;
+  --ds-info-text: #0055cc;
+  --ds-info-bg: #e9f2ff;
+
+  --ds-radius-control: 3px;
+  --ds-radius-card: 8px;
+  --ds-space-050: 4px;
+  --ds-space-100: 8px;
+  --ds-space-150: 12px;
+  --ds-space-200: 16px;
+  --ds-space-300: 24px;
+
+  --ds-font: -apple-system, BlinkMacSystemFont, "Segoe UI", "Roboto", "Oxygen", "Ubuntu", "Fira Sans", "Droid Sans", "Helvetica Neue", sans-serif;
+  --ds-font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --ds-focus: 0 0 0 2px #ffffff, 0 0 0 4px #388bff;
+}
