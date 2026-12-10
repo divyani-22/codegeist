@@ -35,23 +35,25 @@ function friendly(e: unknown): never {
 const toPayload = (c: ModelCardPage): ModelCardPayload => ({ pageId: c.pageId, title: c.title, url: c.url, sla: c.sla });
 
 /** The ledger is a side record: a ledger failure must never block the panel. */
-async function recorded(st: IssueState, actor: string): Promise<IssueState> {
+async function recorded(st: IssueState, actor: string, siteUrl: string): Promise<IssueState> {
   await recordFromState(st, actor).catch(() => undefined);
+  const base = siteUrl.replace(/\/$/, '');
+  if (st.precedent) st.precedent.incidents = st.precedent.incidents.map((i) => ({ ...i, url: `${base}/browse/${i.key}` }));
   return st;
 }
 
 // ------------------------------------------------------------------ Issue panel
 resolver.define('panel.getState', async (req): Promise<IssueState> => {
-  const { issueKey } = ctx(req);
+  const { issueKey, siteUrl } = ctx(req);
   try {
-    return await recorded(await backend.issueState(need(issueKey, 'Issue')), 'ModelAudit');
+    return await recorded(await backend.issueState(need(issueKey, 'Issue')), 'ModelAudit', siteUrl);
   } catch (e) {
     return friendly(e);
   }
 });
 
 resolver.define('panel.diagnose', async (req): Promise<IssueState> => {
-  const { issueKey, projectKey } = ctx(req);
+  const { issueKey, projectKey, siteUrl } = ctx(req);
   const key = need(issueKey, 'Issue');
   try {
     const issue = await getIssue(key);
@@ -62,18 +64,18 @@ resolver.define('panel.diagnose', async (req): Promise<IssueState> => {
     } catch {
       /* Confluence unavailable: the agent falls back to its own lookup / seeded defaults */
     }
-    return await recorded(await backend.diagnose(key, { summary: issue.summary, description: issue.description, projectKey: projectKey ?? issue.projectKey, modelCard: card }), 'ModelAudit');
+    return await recorded(await backend.diagnose(key, { summary: issue.summary, description: issue.description, projectKey: projectKey ?? issue.projectKey, modelCard: card }), 'ModelAudit', siteUrl);
   } catch (e) {
     return friendly(e);
   }
 });
 
 resolver.define('panel.decide', async (req): Promise<IssueState> => {
-  const { issueKey } = ctx(req);
+  const { issueKey, siteUrl } = ctx(req);
   const decision = (req.payload as { decision?: string }).decision;
   if (decision !== 'rollback' && decision !== 'patch_retrain' && decision !== 'monitor') throw new Error('Unknown remediation option');
   try {
-    return await recorded(await backend.decide(need(issueKey, 'Issue'), decision as RemediationId), 'Jira user (issue panel)');
+    return await recorded(await backend.decide(need(issueKey, 'Issue'), decision as RemediationId), 'Jira user (issue panel)', siteUrl);
   } catch (e) {
     return friendly(e);
   }

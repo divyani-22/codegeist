@@ -152,6 +152,7 @@ export interface IssueState {
   actions: ActionResultView[];
   decision?: RemediationId | null;
   modelCard?: ModelCardRef | null;
+  precedent?: Precedent | null;
   updated?: string;
 }
 
@@ -238,4 +239,14 @@ export interface IntegrationStatus {
   agent: { reachable: boolean };
   twg: { reachable: boolean; detail: string };
   ledger: { entries: number; issues: number; allValid: boolean };
+}
+
+/** Earlier incidents and pages about the same model, as found in Jira and Confluence (facts only). */
+export interface Precedent {
+  model: string;
+  headline: string | null;
+  incidents: { key: string; summary: string; status: string; done: boolean; decision: RemediationId | null; created: string | null; url?: string }[];
+  pages: { title: string; url: string }[];
+  byDecision: Partial<Record<RemediationId, string[]>>;
+  errors?: string[];
 }

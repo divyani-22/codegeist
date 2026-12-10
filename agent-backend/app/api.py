@@ -46,7 +46,7 @@ def _state(orch: Orchestrator, key: str) -> dict:
     return {"issueKey": key, "taskId": t.id, "state": t.state.value,
             "message": (t.status_message or {}).get("parts", [{}])[0].get("text", ""),
             "report": t.report, "audit": t.audit, "actions": t.actions, "decision": t.decision,
-            "modelCard": t.model_card, "updated": t.updated}
+            "modelCard": t.model_card, "precedent": t.precedent, "updated": t.updated}
 
 
 @api.get("/scenarios")

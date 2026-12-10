@@ -18,6 +18,7 @@ from .models import (
     INVALID_PARAMS, TASK_NOT_CANCELABLE, TASK_NOT_FOUND, UNSUPPORTED_OPERATION, RpcError, TaskState,
     agent_message, find_issue_id, find_issue_key, message_data, message_shape, message_text, new_id, now, text_part,
 )
+from .precedent import fetch_precedent
 from .push_notifier import PushNotifier, validate_push_url
 from .remediation import ActionResult, execute_option, parse_decision
 
@@ -42,6 +43,7 @@ class TaskRecord:
     project_key: Optional[str] = None
     model_card: Optional[dict] = None
     report: Optional[dict] = None
+    precedent: Optional[dict] = None
     audit: list[dict] = field(default_factory=list)
     push: Optional[dict] = None
     push_bearer: Optional[tuple] = None  # Forge OAuth tokens, memory only (never persisted or returned)
@@ -242,10 +244,15 @@ class Orchestrator:
                                      sc.features, sc.slice_columns, sc.id)
             t.report = report.model_dump()
             self._audit(t, "agent", f"Diagnostics complete: health {report.health.score}/100, {report.sla_breaches} SLA breach(es)")
+            if client:
+                t.precedent = fetch_precedent(client, sc.model_name, t.issue_key)
+                n = len(t.precedent["incidents"])
+                self._audit(t, "agent", f"Searched Jira and Confluence for earlier incidents: {n} incident(s), "
+                                        f"{len(t.precedent['pages'])} related page(s)")
             self._audit(t, "agent", "Awaiting human decision")
             art = {"artifactId": f"report-{report.report_id}", "name": "ModelAudit diagnostic report",
                    "description": "Drift, cohort and SLA analysis", "parts": [text_part(report.markdown)]}
-            self._set(t, TaskState.INPUT_REQUIRED, self._prompt(report), [art],
+            self._set(t, TaskState.INPUT_REQUIRED, self._prompt(report, t.precedent), [art],
                       {"modelaudit": {"options": [o.id for o in report.options], "healthScore": report.health.score}})
         except Exception as e:  # never leave a task stuck in `working`
             log.exception("diagnostics failed")
@@ -253,8 +260,11 @@ class Orchestrator:
             self._set(t, TaskState.FAILED, f"Diagnostics failed: {e}")
 
     @staticmethod
-    def _prompt(r: DiagnosticReport) -> str:
-        lines = [f"**{r.headline}**", "", "How should I proceed? Reply with the option letter or name (for example "
+    def _prompt(r: DiagnosticReport, precedent: Optional[dict] = None) -> str:
+        lines = [f"**{r.headline}**", ""]
+        if precedent and precedent.get("headline"):
+            lines += [f"Context from your Jira history: {precedent['headline']}", ""]
+        lines += ["How should I proceed? Reply with the option letter or name (for example "
                  "“Proceed with Option B”), or approve in the ModelAudit issue panel.", ""]
         for letter, o in zip("ABC", r.options):
             lines.append(f"- **Option {letter} — {o.title}**{' (recommended)' if o.recommended else ''}: {o.summary}")

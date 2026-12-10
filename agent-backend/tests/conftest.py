@@ -49,6 +49,12 @@ class FakeClient:
     def find_model_card(self, name):
         return ModelCard("4242", f"Model Card: {name} v2.4", "https://x/wiki/p/4242", self.sla or SlaThresholds(
             min_precision=0.90, previous_stable_version="v2.3.1"))
+    def search_related_issues(self, model_name, exclude_key=None):
+        return [{"key": "ML-2", "fields": {"summary": f"{model_name} v2.3 precision dip", "labels": ["ml-rollback-approved"],
+                                           "status": {"name": "Done", "statusCategory": {"key": "done"}}, "created": "2026-03-02T10:00:00.000+0000"}},
+                {"key": exclude_key or "ML-1", "fields": {"summary": "self", "labels": [], "status": {"name": "To Do"}}}]
+    def search_related_pages(self, model_name):
+        return [{"title": f"Postmortem: {model_name} March incident", "url": "https://x/wiki/p/9"}]
     def create_subtask(self, parent, summary, desc, high_priority=False):
         self.n += 1; self.calls.append(("subtask", summary, high_priority)); return {"key": f"ML-{100 + self.n}"}
     def add_labels(self, key, labels): self.calls.append(("labels", tuple(labels)))

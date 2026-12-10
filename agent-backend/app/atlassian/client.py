@@ -124,7 +124,29 @@ class AtlassianClient:
                 "type": {"name": "Relates"}, "inwardIssue": {"key": parent_key}, "outwardIssue": {"key": created["key"]}})
         return created
 
+    def search_related_issues(self, model_name: str, exclude_key: Optional[str] = None) -> list[dict]:
+        safe = re.sub(r"[^A-Za-z0-9 ._-]", " ", model_name).strip()
+        if not safe:
+            return []
+        jql = f'summary ~ "{safe}"' + (f" AND key != {self.check_key(exclude_key)}" if exclude_key else "") + " ORDER BY created DESC"
+        data = self._req("GET", f"{self.c.jira}/rest/api/3/search/jql",
+                         params={"jql": jql, "fields": "summary,status,labels,created", "maxResults": 10})
+        return (data or {}).get("issues") or []
+
     # ------------------------------------------------------------ Confluence
+    def search_related_pages(self, model_name: str) -> list[dict]:
+        """Pages that discuss the model (postmortems, decisions), excluding the Model Cards themselves."""
+        safe = re.sub(r"[^A-Za-z0-9 ._-]", " ", model_name).strip()
+        if not safe:
+            return []
+        cql = f'type = page AND text ~ "{safe}" AND title !~ "Model Card"'
+        data = self._req("GET", f"{self.c.confluence}/wiki/rest/api/content/search", params={"cql": cql, "limit": 5})
+        out = []
+        for r in (data or {}).get("results") or []:
+            links = r.get("_links", {})
+            out.append({"title": r.get("title", ""), "url": links.get("base", "") + links.get("webui", "")})
+        return out
+
     def find_model_card(self, model_name: str) -> Optional[ModelCard]:
         safe = re.sub(r"[^A-Za-z0-9 ._-]", " ", model_name).strip()
         cql = f'type = page AND title ~ "Model Card" AND title ~ "{safe}"'

@@ -7,6 +7,7 @@ import { EvidenceTabs } from '../components/EvidenceTabs';
 import { ExternalLink } from '../components/ExternalLink';
 import { IconAlert, IconCheck, IconRefresh } from '../components/Icons';
 import { Kpis } from '../components/Kpis';
+import { PrecedentCard } from '../components/PrecedentCard';
 import { RemediationBanner } from '../components/RemediationBanner';
 import { StatusLozenge } from '../components/StatusLozenge';
 import { stateBadge } from '../components/format';
@@ -132,6 +133,8 @@ export function IssuePanelView({ bridge }: { bridge: Bridge }) {
           <li>In Rovo Studio or an IDE, connect the <strong>ModelAudit MCP</strong> server to call the diagnostics, SLA and ledger tools.</li>
         </ul>
       </details>
+
+      {report && <PrecedentCard precedent={st?.precedent} />}
 
       {report && <BlastRadius bridge={bridge} owner={report.sla.owner} />}
 

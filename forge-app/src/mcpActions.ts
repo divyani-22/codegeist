@@ -15,7 +15,7 @@ const deps: RouterDeps = {
     if (issueKey) {
       const st = await backend.issueState(issueKey);
       if (!st.report) return { issueKey, state: st.state, message: 'No diagnostics have been run for this issue yet. Assign it to @ModelAudit or open the ModelAudit panel.' };
-      return { issueKey, state: st.state, ...summariseReport(st.report) };
+      return { issueKey, state: st.state, ...summariseReport(st.report), priorIncidents: st.precedent?.headline ?? null };
     }
     const scenario = SCENARIO_BY_NAME[(modelName ?? '').toLowerCase().split(/\s+/)[0]];
     if (!scenario) return { modelName, message: 'No monitored data source is connected for this model name.' };
