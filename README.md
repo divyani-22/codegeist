@@ -127,21 +127,34 @@ The order matters: the Forge app ID is needed by the backend, and the backend UR
 4. Reply `Proceed with Option B` in the conversation, or press **Patch & retrain** in the panel. Two subtasks, a label and an attachment appear on the issue, and a new row appears in the Model Card's *ModelAudit changelog* table.
 5. Try `[ML-CHECK] CreditRank` (healthy: no false alarm) and `[ML-DRIFT] ChurnGuard` (moderate APAC covariate shift). **Upload CSV Check** on the project page runs the same engine on your own `reference.csv` / `production.csv` (`y_true`, `y_pred`, optional `y_score`).
 
-## Devpost Bonus Categories Guide
+## Two agents, two roles
 
-Judges can check each pillar in a few minutes on the demo site.
+| | **@ModelAudit** (`rovo:agentConnector`) | **ModelAudit Advisor** (`rovo:agent`) |
+|---|---|---|
+| Role | Assignable Jira teammate | Rovo Chat companion |
+| Runs | Async Python forensics in `agent-backend`, pauses for a human decision, then creates subtasks, label, attachment and the Model Card changelog row | Read-only: explains evidence and checks the ledger, never changes anything |
+| Built on | A2A 1.0 JSON-RPC | The reusable `rovo:skill` `ml-drift-forensics` and the shared `rovo:mcp` actions |
 
-1. **Assignable agent.** Open an ML incident (for example `MI-3`), assign it to **ModelAudit**, wait for `INPUT REQUIRED`, then reply `Proceed with Option B`. Subtasks, a label, an attachment and a Model Card changelog row appear.
-2. **Forge MCP tools.** The app declares an MCP server (`ModelAudit MCP`) with three tools: `get-model-diagnostics`, `get-model-card-sla`, `verify-audit-ledger`. Add the server in Rovo Studio, or from Claude Code / Cursor using the Forge MCP endpoint shown in the Control Room's *Platform Integrations Status* card (the card's endpoint pattern is a placeholder to confirm against the Forge docs). Ask: "Use ModelAudit to diagnose MI-3, then verify its audit ledger." The `ml-drift-forensics` Rovo skill teaches an agent how to read the results and always asks a human before recommending a rollback.
-3. **Teamwork Graph blast radius.** In an issue panel with a report, open **Blast Radius & Owners**. A blue `TEAMWORK GRAPH` lozenge appears only when the Teamwork Graph really returned teams. On a site where it returns nothing (typical for a fresh developer site) the card says it was derived from Jira and the Model Card, and shows the probe result; it never labels fallback data as live.
-4. **Dashboard gadget and ledger.** Add **ModelAudit Fleet Health** to a Jira dashboard (mean health, SLA breaches, open drift tickets, per-model status). On an issue, open *SLA & audit log* and press **Verify Integrity**: the SHA-256 chain is recomputed and shown as `CHAIN VERIFIED · SHA-256`. Ledger entries are written when the panel observes a diagnostic, approval or remediation, so open the panel after an agent run.
+## Judge Verification Guide (Under 3 Minutes)
+
+The issue panel works on its own, so you can verify everything even before Rovo is enabled.
+
+1. **Install.** Use the app's sharing link on a Rovo-enabled site (a Standard+ trial, or a site made with `forge site provision`). Jira and Confluence both need the app installed.
+2. **Seed.** In a Jira project open **ModelAudit** in the sidebar and click **Seed Demo Workspace**. It creates three Model Cards and three issues; clicking again duplicates nothing.
+3. **Bonus track 1: Assignable agent.** Open the FraudShield issue and assign it to **ModelAudit** (or press *Run diagnostics* in the panel). It stops at `INPUT REQUIRED` with Options A / B / C. Reply `Proceed with Option B`, or press the button in the panel. Subtasks, a label, an attachment and a changelog row appear.
+4. **Bonus track 2: Forge MCP.** In Rovo Chat pick **ModelAudit Advisor** and ask "Diagnose Jira issue MI-3". The same three tools (`get-model-diagnostics`, `get-model-card-sla`, `verify-audit-ledger`) are exposed by the **ModelAudit MCP** server for Rovo Studio or an IDE; take the endpoint and setup steps from the Forge docs (the Control Room card shows a placeholder pattern).
+5. **Bonus track 3: Teamwork Graph.** In the issue panel open **Blast Radius & Owners**. A blue `TEAMWORK GRAPH` lozenge means the data came from the graph. If the graph returns nothing, the card says it was derived from Jira and shows why; it never labels fallback data as live.
+6. **SHA-256 audit ledger.** Open *SLA & audit log*, press **Verify Integrity**, and look for `CHAIN VERIFIED · SHA-256`.
+7. **Dashboard gadget.** On a Jira dashboard choose *Add gadget* and add **ModelAudit Fleet Health**.
+
+Requirement: this manifest uses `rovo:agent.skills` and `rovo:skill.source`, which need `@forge/cli` 13.2.0 or newer (tested with the manifest schema bundled in CLI 16.1.0). Check with `forge --version`; update with `npm install -g @forge/cli@latest`.
 
 ### Ledger and platform limits
 
 * The ledger chains `entryHash = SHA-256(index|timestamp|issueKey|actor|eventType|payloadHash|prevHash)` from a genesis hash of 64 zeros. It is tamper-**evident** (any edit, removal or reorder fails verification), not tamper-proof: someone with write access to the app's storage could rebuild a whole chain.
 * Events come from state the Forge side observes, so an agent run nobody opens in the panel is recorded the next time it is viewed or when an MCP tool reads the issue state.
 * The Teamwork Graph query is best-effort against a schema that is still evolving; `read:graph:jira` is the Teamwork Graph scope this CLI offers (it asks admins for org-wide read access).
-* `app.rovo` metadata is not part of the installed Forge manifest schema, so it is not set.
+* `app.rovo` (tag, description, keywords) is **not** in the manifest schema of any `@forge/manifest` release up to 13.10.0 (bundled in CLI 16.1.0): validation fails with "app should NOT have additional property 'rovo'". It is therefore not set, because it would block `forge lint` and `forge deploy`. Re-check it when Atlassian publishes the schema.
 
 ## What is real, and what is not
 
@@ -155,7 +168,7 @@ Judges can check each pillar in a few minutes on the demo site.
 
 ```powershell
 cd agent-backend; .\.venv\Scripts\python -m pytest -q          # 54 tests
-cd forge-app; npm run build; npm test                          # tsc + 17 node tests (parser, ledger, MCP router, Teamwork Graph)
+cd forge-app; npm run build; npm test                          # tsc + node tests (parser, ledger, MCP router, Teamwork Graph)
 cd forge-app\static\ui; npm run build                          # tsc --noEmit + vite build
 cd forge-app; forge lint                                       # needs `forge login` + `forge register`
 ```

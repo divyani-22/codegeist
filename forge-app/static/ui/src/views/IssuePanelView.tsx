@@ -124,6 +124,15 @@ export function IssuePanelView({ bridge }: { bridge: Bridge }) {
         </div>
       )}
 
+      <details className="ma-card" style={{ padding: '8px 16px' }}>
+        <summary style={{ cursor: 'pointer', fontWeight: 600 }}>Other ways to run ModelAudit</summary>
+        <ul className="ma-muted" style={{ margin: '8px 0 4px', paddingLeft: 18 }}>
+          <li>This panel works on its own: run diagnostics above and approve Option A, B or C when asked. No Rovo setup is needed.</li>
+          <li>In Jira, assign this issue to <strong>@ModelAudit</strong> and reply “Proceed with Option B” in the conversation (needs Rovo).</li>
+          <li>In Rovo Studio or an IDE, connect the <strong>ModelAudit MCP</strong> server to call the diagnostics, SLA and ledger tools.</li>
+        </ul>
+      </details>
+
       {report && <BlastRadius bridge={bridge} owner={report.sla.owner} />}
 
       {report && <EvidenceTabs report={report} audit={st?.audit ?? []} bridge={bridge} />}

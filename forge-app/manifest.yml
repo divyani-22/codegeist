@@ -82,7 +82,8 @@ modules:
   # ---- Forge MCP: three read-only actions exposed as MCP tools and as a Rovo skill's tools -----------------
   action:
     - key: get-model-diagnostics
-      function: mcp-get-model-diagnostics
+      name: Get model diagnostics
+      function: mcp-diagnostics
       actionVerb: GET
       description: Health score, most drifted features, worst failing cohort and failed SLA checks for a Jira ML incident or a named model.
       inputs:
@@ -95,7 +96,8 @@ modules:
           description: Name of a monitored model, for example FraudShield. Provide this or issueKey.
           type: string
     - key: get-model-card-sla
-      function: mcp-get-model-card-sla
+      name: Get Model Card SLA
+      function: mcp-model-sla
       actionVerb: GET
       description: SLA thresholds (min precision, max PSI, max null rate), owner and previous stable version from the model's Confluence Model Card.
       inputs:
@@ -104,7 +106,8 @@ modules:
           description: Name of the monitored model, for example FraudShield.
           type: string
     - key: verify-audit-ledger
-      function: mcp-verify-audit-ledger
+      name: Verify audit ledger
+      function: mcp-ledger
       actionVerb: GET
       description: Verifies the SHA-256 hash chain of a Jira issue's audit ledger and returns whether it is intact, its length and the latest hash.
       inputs:
@@ -121,9 +124,29 @@ modules:
         - get-model-card-sla
         - verify-audit-ledger
 
+  # Rovo Chat companion. @ModelAudit (rovo:agentConnector) is the assignable Jira teammate; this agent exists so the
+  # reusable rovo:skill and the shared actions are directly discoverable in Rovo Chat.
+  rovo:agent:
+    - key: model-audit-advisor
+      name: ModelAudit Advisor
+      description: Explains ML drift and SLA evidence for a Jira incident or model, and checks the audit ledger. Never applies changes.
+      icon: resource:agent-resources;icons/modelaudit.svg
+      prompt: >-
+        You are ModelAudit Advisor, a read-only assistant for machine-learning incidents. Use the ml-drift-forensics
+        skill and its tools to explain drift, failing cohorts and SLA breaches for a Jira issue key or a model name.
+        Never claim to have changed anything. Before recommending a rollback or a patch, ask the person to confirm.
+        If a tool returns no data, say so instead of estimating.
+      conversationStarters:
+        - Diagnose Jira issue MI-3
+        - What SLA does the FraudShield Model Card set?
+        - Verify the audit ledger for MI-3
+      skills:
+        - ml-drift-forensics-skill
+
   rovo:skill:
     - key: ml-drift-forensics-skill
-      path: resource:agent-resources;skills/ml-drift-forensics
+      source:
+        dir: skills/ml-drift-forensics
       dependencies:
         tools:
           - get-model-diagnostics
@@ -133,11 +156,11 @@ modules:
   function:
     - key: resolver
       handler: index.handler
-    - key: mcp-get-model-diagnostics
+    - key: mcp-diagnostics
       handler: mcpActions.getModelDiagnostics
-    - key: mcp-get-model-card-sla
+    - key: mcp-model-sla
       handler: mcpActions.getModelCardSla
-    - key: mcp-verify-audit-ledger
+    - key: mcp-ledger
       handler: mcpActions.verifyAuditLedger
 
 resources:

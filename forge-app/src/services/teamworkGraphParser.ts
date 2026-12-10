@@ -24,25 +24,38 @@ export interface TwgResponse {
   errors?: { message?: string }[] | null;
 }
 
-export const CONNECTIVITY_QUERY = 'query ModelAuditTwgEcho { __typename }';
-
 /**
- * Best-effort query: the teams a person belongs to. The Teamwork Graph schema is still evolving, so the parser
- * below accepts either `nodes` or `edges{node}` lists and treats any GraphQL error as "not live".
+ * Teamwork Graph operations used by ModelAudit. Rules for this list:
+ *  - only curated queries (never raw cypherQuery, which is blocked for new apps, and never the Confluence page
+ *    owner/contributor queries, which return null nodes in Preview);
+ *  - every operation carries a name of the form `<prefix>_<op>` (prefix of 3+ and op of 4+ alphanumerics);
+ *  - list arguments never ask for more than 25 items.
+ * The argument and field shapes of the curated queries are not verifiable offline: a mismatch surfaces as a
+ * GraphQL error, which the service reports as "not live" and never shows as data.
  */
-export const TEAMS_QUERY = `query ModelAuditTeams($accountId: ID!) {
-  user(accountId: $accountId) {
-    accountId
-    name
-    teams { nodes { id displayName members { totalCount } } }
+export const TWG_MAX_PAGE = 25;
+export const TWG_OPERATION_NAME = /^[A-Za-z][A-Za-z0-9]{2,}_[A-Za-z0-9]{4,}$/;
+
+export const TWG_QUERIES = {
+  echo: {
+    name: 'modelAudit_echo',
+    text: 'query modelAudit_echo { echo }',
+  },
+  userTeams: {
+    name: 'modelAudit_userTeams',
+    text: `query modelAudit_userTeams($userId: ID!) {
+  atlassianUserInTeams(userId: $userId, first: ${TWG_MAX_PAGE}) {
+    nodes { id displayName members { totalCount } }
   }
-}`;
+}`,
+  },
+} as const;
 
 const asList = (v: any): any[] => (Array.isArray(v?.nodes) ? v.nodes : Array.isArray(v?.edges) ? v.edges.map((e: any) => e?.node).filter(Boolean) : []);
 
 export function parseTeams(res: TwgResponse | null | undefined): OwningTeam[] {
   if (!res || (res.errors && res.errors.length) || !res.data) return [];
-  const teams = asList(res.data.user?.teams);
+  const teams = asList(res.data.atlassianUserInTeams).map((n: any) => n?.team ?? n);
   const out: OwningTeam[] = [];
   for (const t of teams) {
     const name = typeof t?.displayName === 'string' ? t.displayName : typeof t?.name === 'string' ? t.name : '';
@@ -53,6 +66,7 @@ export function parseTeams(res: TwgResponse | null | undefined): OwningTeam[] {
   return out;
 }
 
+/** HTTP 200 is not success: a TWG error (for example a DataFetchingException) arrives inside `errors`. */
 export const isConnected = (res: TwgResponse | null | undefined) => !!res && !(res.errors && res.errors.length) && !!res.data;
 
 export function errorDetail(res: TwgResponse | null | undefined, status?: number): string {

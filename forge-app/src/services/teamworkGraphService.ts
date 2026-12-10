@@ -1,6 +1,6 @@
 import api, { route } from '@forge/api';
 import {
-  CONNECTIVITY_QUERY, TEAMS_QUERY, buildBlastRadius, errorDetail, isConnected, parseTeams,
+  TWG_QUERIES, buildBlastRadius, errorDetail, isConnected, parseTeams,
   type BlastRadius, type OwningTeam, type TwgResponse,
 } from './teamworkGraphParser';
 
@@ -15,17 +15,18 @@ function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
   });
 }
 
-async function twg(query: string, variables?: Record<string, unknown>): Promise<{ res: TwgResponse | null; status: number }> {
-  const r = await withTimeout(api.asUser().requestTeamworkGraph(query, variables), TIMEOUT_MS);
+async function twg(q: { name: string; text: string }, variables?: Record<string, unknown>): Promise<{ res: TwgResponse | null; status: number }> {
+  const r = await withTimeout(api.asUser().requestTeamworkGraph(q.text, variables, q.name), TIMEOUT_MS);
   let body: TwgResponse | null = null;
   try { body = (await r.json()) as TwgResponse; } catch { /* non-JSON body */ }
-  return { res: r.ok ? body : null, status: r.status };
+  // Keep the body even when HTTP is 200: callers must look at `errors` and `data`, not just r.ok.
+  return { res: body, status: r.status };
 }
 
 /** Live connectivity probe used by the Control Room status bar. Never throws. */
 export async function twgConnectivity(): Promise<{ reachable: boolean; detail: string }> {
   try {
-    const { res, status } = await twg(CONNECTIVITY_QUERY);
+    const { res, status } = await twg(TWG_QUERIES.echo);
     return isConnected(res) ? { reachable: true, detail: 'Teamwork Graph responded' } : { reachable: false, detail: errorDetail(res, status) };
   } catch (e) {
     return { reachable: false, detail: e instanceof Error ? e.message.slice(0, 140) : 'unreachable' };
@@ -54,10 +55,13 @@ export async function getOrganizationalBlastRadius(
   try {
     const probe = await twgConnectivity();
     live = { ...probe, teams: [] };
-    if (probe.reachable && accountId) {
-      const { res, status } = await twg(TEAMS_QUERY, { accountId });
+    if (accountId) {
+      // Tried even when the echo probe failed: a failed echo must not hide a working curated query.
+      const { res, status } = await twg(TWG_QUERIES.userTeams, { userId: accountId });
       live.teams = parseTeams(res);
-      if (!live.teams.length) live.detail = res ? 'Teamwork Graph reachable; no teams returned for this user' : errorDetail(res, status);
+      if (live.teams.length) live = { reachable: true, detail: 'Teamwork Graph responded', teams: live.teams };
+      else if (isConnected(res)) live.detail = 'Teamwork Graph reachable; no teams returned for this user';
+      else if (!probe.reachable) live.detail = errorDetail(res, status);
     }
   } catch (e) {
     live = { reachable: false, detail: e instanceof Error ? e.message.slice(0, 140) : 'unreachable', teams: [] };

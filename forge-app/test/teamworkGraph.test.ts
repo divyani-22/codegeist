@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { buildBlastRadius, errorDetail, isConnected, parseTeams } from '../src/services/teamworkGraphParser.ts';
+import { TWG_MAX_PAGE, TWG_OPERATION_NAME, TWG_QUERIES, buildBlastRadius, errorDetail, isConnected, parseTeams } from '../src/services/teamworkGraphParser.ts';
 
 const people = { assignee: { accountId: 'a1', displayName: 'Asha' }, reporter: { accountId: 'a1', displayName: 'Asha' }, modelCardOwner: 'Fraud ML Team' };
 
 test('parses teams from nodes and from edges, ignoring nameless entries', () => {
-  const a = parseTeams({ data: { user: { teams: { nodes: [{ displayName: 'Fraud ML', members: { totalCount: 7 } }, { id: 'x' }] } } } });
+  const a = parseTeams({ data: { atlassianUserInTeams: { nodes: [{ displayName: 'Fraud ML', members: { totalCount: 7 } }, { id: 'x' }] } } });
   assert.deepEqual(a, [{ name: 'Fraud ML', memberCount: 7 }]);
-  const b = parseTeams({ data: { user: { teams: { edges: [{ node: { name: 'Platform' } }] } } } });
+  const b = parseTeams({ data: { atlassianUserInTeams: { edges: [{ node: { team: { name: 'Platform' } } }] } } });
   assert.deepEqual(b, [{ name: 'Platform', memberCount: null }]);
 });
 
@@ -35,4 +35,29 @@ test('reachable-but-empty and unreachable graphs both fall back to Jira data, ne
     assert.equal(r.twgConnectivity.reachable, reachable);
   }
   assert.deepEqual(buildBlastRadius({ reachable: false, detail: '', teams: [] }, {}).owningTeams, []);
+});
+
+test('every Teamwork Graph query has a valid operation name, repeats it in its text, and stays curated', () => {
+  const all = Object.values(TWG_QUERIES);
+  assert.ok(all.length >= 2);
+  for (const q of all) {
+    assert.match(q.name, TWG_OPERATION_NAME, `${q.name} must look like <prefix3+>_<op4+>`);
+    assert.ok(q.text.startsWith(`query ${q.name}`), `${q.name}: text must declare the same operation name`);
+    assert.doesNotMatch(q.text, /cypherQuery|confluencePageOwners|confluencePageContributors/);
+    for (const m of q.text.matchAll(/first:\s*(\d+)/g)) assert.ok(Number(m[1]) <= 25);
+  }
+  assert.equal(TWG_MAX_PAGE, 25);
+  // the pattern itself rejects names without a prefix/op split
+  for (const bad of ['userTeams', 'ab_userTeams', 'modelAudit_abc', 'modelAudit-userTeams']) assert.doesNotMatch(bad, TWG_OPERATION_NAME);
+});
+
+test('HTTP 200 carrying GraphQL errors (DataFetchingException) is treated as not connected with no teams', () => {
+  const res = { data: null, errors: [{ message: 'DataFetchingException: upstream failed' }] };
+  assert.equal(isConnected(res), false);
+  assert.deepEqual(parseTeams(res), []);
+  assert.equal(errorDetail(res, 200), 'DataFetchingException: upstream failed');
+  // partial data next to errors must not be trusted as live either
+  const partial = { data: { atlassianUserInTeams: { nodes: [{ displayName: 'Ghost' }] } }, errors: [{ message: 'partial failure' }] };
+  assert.deepEqual(parseTeams(partial), []);
+  assert.equal(buildBlastRadius({ reachable: isConnected(partial), detail: 'x', teams: parseTeams(partial) }, people).source, 'jira-fallback');
 });
