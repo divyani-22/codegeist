@@ -44,7 +44,7 @@ class TaskRecord:
     report: Optional[dict] = None
     audit: list[dict] = field(default_factory=list)
     push: Optional[dict] = None
-    push_bearer: Optional[str] = None  # Forge OAuth token, memory only (never persisted or returned)
+    push_bearer: Optional[tuple] = None  # Forge OAuth tokens, memory only (never persisted or returned)
     decision: Optional[str] = None
     actions: list[dict] = field(default_factory=list)
     source: str = "a2a"
@@ -184,7 +184,7 @@ class Orchestrator:
                        project_key=ctx.get("projectKey"), source=source)
         if push:
             t.push = self._valid_push(push)
-        t.push_bearer = creds.token if creds else None
+        t.push_bearer = (creds.push_tokens or (creds.token,)) if creds else None
         user_msg = dict(message, taskId=t.id, contextId=t.context_id)
         t.history.append(user_msg)
         with self._lock:
@@ -262,7 +262,7 @@ class Orchestrator:
             raise RpcError(UNSUPPORTED_OPERATION, "task is still working; wait for it to ask for input")
         t.history.append(dict(message, taskId=t.id, contextId=t.context_id))
         if creds:
-            t.push_bearer = creds.token
+            t.push_bearer = creds.push_tokens or (creds.token,)
         decision = parse_decision(message_text(message), message_data(message))
         if not decision:
             self._set(t, TaskState.INPUT_REQUIRED, "I could not tell which option you chose. Reply with **Option A** "

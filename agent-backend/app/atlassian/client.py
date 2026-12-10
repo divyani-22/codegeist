@@ -20,6 +20,7 @@ class Credentials:
     token: str
     cloud_id: str
     jira_base: Optional[str] = None  # from FIT app.apiBaseUrl when present
+    push_tokens: tuple = ()  # every Forge OAuth token received (system first), used only for push callbacks
 
     @property
     def jira(self) -> str:

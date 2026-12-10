@@ -38,13 +38,16 @@ def creds_from(request: Request, claims: FitClaims) -> Optional[Credentials]:
     """Forge forwards OAuth tokens as x-forge-oauth-user / x-forge-oauth-system (manifest remotes[].auth).
     Prefer the user's token so writes carry that person's permissions; fall back to the app token.
     The cloud id (and so every API base URL) comes from the signed FIT, never from the request body."""
-    token = request.headers.get("x-forge-oauth-user") or request.headers.get("x-forge-oauth-system")
+    user_tok = request.headers.get("x-forge-oauth-user")
+    system_tok = request.headers.get("x-forge-oauth-system")
+    token = user_tok or system_tok
     cloud = claims.cloud_id
     if not token or not cloud:
         return None
     app = claims.raw.get("app")
     base = _atlassian_base(app.get("apiBaseUrl") if isinstance(app, dict) else None)
-    return Credentials(token=token, cloud_id=cloud.rsplit("/", 1)[-1], jira_base=base)
+    return Credentials(token=token, cloud_id=cloud.rsplit("/", 1)[-1], jira_base=base,
+                       push_tokens=tuple(t for t in (system_tok, user_tok) if t))
 
 
 def _push_cfg(params: dict) -> Optional[dict]:

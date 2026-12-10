@@ -5,7 +5,7 @@ import ipaddress
 import logging
 import socket
 import time
-from typing import Optional
+from typing import Optional, Sequence, Union
 from urllib.parse import urlparse
 
 import httpx
@@ -50,33 +50,50 @@ class PushNotifier:
         self.client = client or httpx.Client(timeout=timeout)
         self.sent: list[dict] = []  # delivery log, useful for tests/diagnostics
 
-    def notify(self, config: dict, task: dict, final: bool, forge_oauth_token: Optional[str] = None) -> bool:
+    def notify(self, config: dict, task: dict, final: bool,
+               forge_oauth_token: Union[str, Sequence[str], None] = None) -> bool:
         """POST a status callback. Authorization policy:
         1. credentials the caller registered in the push config always win (A2A contract);
-        2. otherwise the Forge OAuth token (user/system token, never the inbound FIT) is sent as a Bearer token,
-           but only to Atlassian-owned hosts, so a caller-chosen URL can never harvest the token."""
+        2. otherwise the Forge OAuth tokens (app/system and user, never the inbound FIT) are tried in order as a
+           Bearer token, but only against Atlassian-owned hosts, so a caller-chosen URL can never harvest a token."""
         url, token = config.get("url"), config.get("token")
         if not url:
             return False
         payload = {"statusUpdate": {"taskId": task["id"], "contextId": task["contextId"],
                                     "status": task["status"], "final": final}}
-        headers = {"content-type": "application/json"}
+        base_headers = {"content-type": "application/json"}
         if token:
-            headers["X-A2A-Notification-Token"] = token
+            base_headers["X-A2A-Notification-Token"] = token
         auth = config.get("authentication") or {}
         host = urlparse(url).hostname or ""
+        candidates: list[Optional[str]] = []
         if auth.get("credentials"):
-            headers["Authorization"] = f"{auth.get('scheme', 'Bearer')} {auth['credentials']}"
+            candidates.append(f"{auth.get('scheme', 'Bearer')} {auth['credentials']}")
         elif forge_oauth_token and host_matches(host, ATLASSIAN_SUFFIXES):
-            headers["Authorization"] = f"Bearer {forge_oauth_token}"
+            toks = [forge_oauth_token] if isinstance(forge_oauth_token, str) else list(forge_oauth_token)
+            candidates.extend(f"Bearer {t}" for t in dict.fromkeys(t for t in toks if t))
+        if not candidates:
+            candidates.append(None)
+        log.info("push to %s: config keys=%s, auth candidates=%d", host, sorted(config.keys()), len(candidates))
         for attempt in range(self.retries):
-            try:
-                r = self.client.post(url, json=payload, headers=headers)
+            auth_failed = True
+            for cand in candidates:
+                headers = dict(base_headers)
+                if cand:
+                    headers["Authorization"] = cand
+                try:
+                    r = self.client.post(url, json=payload, headers=headers)
+                except httpx.HTTPError as e:
+                    auth_failed = False
+                    log.warning("push to %s failed: %s", host, type(e).__name__)
+                    break
                 if r.status_code < 300:
                     self.sent.append({"url": url, "state": task["status"]["state"]})
                     return True
-                log.warning("push to %s -> %s", urlparse(url).netloc, r.status_code)
-            except httpx.HTTPError as e:
-                log.warning("push to %s failed: %s", urlparse(url).netloc, type(e).__name__)
+                log.warning("push to %s -> %s %s", host, r.status_code, (r.text or "")[:200].replace("\n", " "))
+                if r.status_code not in (401, 403):
+                    auth_failed = False
+            if auth_failed:
+                break  # every credential was rejected; retrying the same tokens cannot help
             time.sleep(self.backoff * (2 ** attempt))
         return False
