@@ -1,6 +1,6 @@
 import { kvs } from '@forge/kvs';
 import { addRemoteLink, adfDoc, createIssue, findIssuesByLabel, pickIssueTypeId } from './jiraService';
-import { createPage, findPageByTitle, modelCardHtml, pickSpaceKey, type ModelCardSpec } from './confluenceService';
+import { createPageInFirstWritableSpace, findPageByTitle, listCandidateSpaceKeys, modelCardHtml, type ModelCardSpec } from './confluenceService';
 import type { SeedResult } from '../types/diagnostics';
 
 const DEMO_LABEL = 'modelaudit-demo';
@@ -91,18 +91,19 @@ const seedKey = (projectKey: string) => `seed:${projectKey}`;
  */
 export async function seedDemoWorkspace(projectKey: string, siteUrl: string): Promise<SeedResult> {
   const notes: string[] = [];
-  const space = await pickSpaceKey();
+  let spaces = await listCandidateSpaceKeys();
   const record: SeedRecord = (await kvs.get<SeedRecord>(seedKey(projectKey))) ?? { cards: {}, issues: {} };
   let created = false;
 
   for (const s of SCENARIOS) {
     const title = `Model Card: ${s.card.modelName} ${s.card.version} — ${s.card.subtitle}`;
-    const existing = await findPageByTitle(space, title);
+    const existing = await findPageByTitle(title);
     if (existing) {
       record.cards[s.id] = { ...existing, title };
     } else {
-      const page = await createPage(space, title, modelCardHtml(s.card));
-      record.cards[s.id] = { ...page, title };
+      const page = await createPageInFirstWritableSpace(spaces, title, modelCardHtml(s.card));
+      spaces = [page.spaceKey, ...spaces.filter((k) => k !== page.spaceKey)]; // keep the cards together
+      record.cards[s.id] = { id: page.id, url: page.url, title };
       created = true;
     }
   }

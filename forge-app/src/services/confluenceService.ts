@@ -1,5 +1,8 @@
 import api, { route } from '@forge/api';
 import type { SlaThresholds } from '../types/diagnostics';
+import { parseModelCard, parseTitle } from './modelCardParser';
+
+export { parseModelCard, parseTitle };
 
 export interface ModelCardPage {
   pageId: string;
@@ -8,44 +11,6 @@ export interface ModelCardPage {
   modelName: string;
   modelVersion: string;
   sla: SlaThresholds;
-}
-
-const decode = (s: string) =>
-  s.replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'");
-const strip = (s: string) => decode(s.replace(/<[^>]*>/g, ' ')).replace(/\s+/g, ' ').trim();
-
-function num(t: string): number | null {
-  const m = t.match(/-?\d+(?:\.\d+)?/);
-  if (!m) return null;
-  const v = parseFloat(m[0]);
-  return t.includes('%') ? v / 100 : v;
-}
-/** Fractions: "0.90" stays, "90%" -> 0.9, bare "2" -> 0.02. */
-function frac(t: string): number | null {
-  const v = num(t);
-  if (v === null) return null;
-  return v > 1 && !t.includes('%') ? v / 100 : v;
-}
-
-/** Mirror of agent-backend/app/atlassian/modelcard.py: reads key/value rows from a Model Card's SLA table. */
-export function parseModelCard(html: string): SlaThresholds {
-  const kv = new Map<string, string>();
-  for (const row of html.match(/<tr[\s\S]*?<\/tr>/gi) ?? []) {
-    const cells = [...row.matchAll(/<t[dh][^>]*>([\s\S]*?)<\/t[dh]>/gi)].map((m) => strip(m[1]));
-    if (cells.length >= 2) kv.set(cells[0].toLowerCase().replace(/[^a-z ]/g, '').trim(), cells[1]);
-  }
-  return {
-    min_precision: frac(kv.get('min precision') ?? '') ?? 0.9,
-    max_psi: num(kv.get('max psi') ?? '') ?? 0.2,
-    max_null_rate: frac(kv.get('max null rate') ?? '') ?? 0.02,
-    owner: kv.get('owner') || null,
-    previous_stable_version: kv.get('previous stable version') || null,
-  };
-}
-
-export function parseTitle(title: string): { modelName: string; modelVersion: string } {
-  const m = title.match(/Model Card:\s*([A-Za-z0-9_-]+)\s+(v\d+(?:\.\d+){0,2})/i);
-  return { modelName: m?.[1] ?? title, modelVersion: m?.[2] ?? '' };
 }
 
 async function ok<T>(res: { ok: boolean; status: number; json(): Promise<unknown> }, what: string): Promise<T> {
@@ -84,29 +49,66 @@ export function matchCard(cards: ModelCardPage[], text: string): ModelCardPage |
   return cards.find((c) => c.modelName && t.includes(c.modelName.toLowerCase()));
 }
 
-export async function pickSpaceKey(): Promise<string> {
-  const res = await api.asUser().requestConfluence(route`/wiki/api/v2/spaces?type=global&status=current&limit=25`);
-  const d = await ok<{ results: { key: string; name: string }[] }>(res, 'List spaces');
-  if (!d.results.length) throw new Error('No Confluence space available to create the Model Card in');
-  return d.results[0].key;
+export class ConfluenceError extends Error {
+  constructor(public status: number, what: string) {
+    super(`${what} failed (${status})`);
+  }
 }
 
-export async function findPageByTitle(spaceKey: string, title: string): Promise<{ id: string; url: string } | undefined> {
-  const cql = `type = page AND space = "${spaceKey.replace(/"/g, '')}" AND title = "${title.replace(/"/g, '')}"`;
+/**
+ * Spaces to try for the Model Cards, discovered at run time (never a hardcoded key): global spaces first,
+ * then the user's personal space. Uses the v2 API with the v1 API as fallback.
+ */
+export async function listCandidateSpaceKeys(): Promise<string[]> {
+  const keys: string[] = [];
+  const add = (list: { key: string }[] | undefined) => list?.forEach((x) => x.key && !keys.includes(x.key) && keys.push(x.key));
+  for (const type of ['global', 'personal']) {
+    try {
+      const res = await api.asUser().requestConfluence(route`/wiki/api/v2/spaces?type=${type}&status=current&limit=25`);
+      if (res.ok) add(((await res.json()) as { results: { key: string }[] }).results);
+      else throw new ConfluenceError(res.status, 'List spaces (v2)');
+    } catch {
+      const res = await api.asUser().requestConfluence(route`/wiki/rest/api/space?type=${type}&limit=25`);
+      if (res.ok) add(((await res.json()) as { results: { key: string }[] }).results);
+    }
+  }
+  if (!keys.length) throw new Error('No Confluence space is visible to you. Create a space (or ask for access to one) and try again.');
+  return keys.slice(0, 10);
+}
+
+/** Idempotency check across every space the user can see: the title is what identifies a seeded card. */
+export async function findPageByTitle(title: string): Promise<{ id: string; url: string } | undefined> {
+  const cql = `type = page AND title = "${title.replace(/["\\]/g, '')}"`;
   const res = await api.asUser().requestConfluence(route`/wiki/rest/api/content/search?cql=${cql}&limit=1`);
   const d = await ok<ContentResult>(res, 'Find page');
   const r = d.results[0];
   return r ? { id: r.id, url: (d._links?.base ?? '') + (r._links?.webui ?? '') } : undefined;
 }
 
-export async function createPage(spaceKey: string, title: string, storageHtml: string): Promise<{ id: string; url: string }> {
+async function createPage(spaceKey: string, title: string, storageHtml: string): Promise<{ id: string; url: string }> {
   const res = await api.asUser().requestConfluence(route`/wiki/rest/api/content`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
     body: JSON.stringify({ type: 'page', title, space: { key: spaceKey }, body: { storage: { value: storageHtml, representation: 'storage' } } }),
   });
-  const d = await ok<{ id: string; _links: { base: string; webui: string } }>(res, 'Create Model Card');
+  if (!res.ok) throw new ConfluenceError(res.status, 'Create Model Card');
+  const d = (await res.json()) as { id: string; _links: { base: string; webui: string } };
   return { id: d.id, url: d._links.base + d._links.webui };
+}
+
+/** Tries each candidate space until one lets this user add pages (403/404 = no permission, try the next). */
+export async function createPageInFirstWritableSpace(
+  spaceKeys: string[], title: string, storageHtml: string,
+): Promise<{ id: string; url: string; spaceKey: string }> {
+  for (const key of spaceKeys) {
+    try {
+      return { ...(await createPage(key, title, storageHtml)), spaceKey: key };
+    } catch (e) {
+      if (e instanceof ConfluenceError && (e.status === 403 || e.status === 404)) continue;
+      throw e;
+    }
+  }
+  throw new Error('You do not have permission to add pages in any Confluence space you can see. Ask a space admin for the "Add pages" permission, or create your own space.');
 }
 
 export interface ModelCardSpec {

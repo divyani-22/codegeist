@@ -7,7 +7,7 @@
  */
 import { previewInvoke } from './preview';
 
-export type ViewKind = 'issuePanel' | 'projectPage';
+export type ViewKind = 'issuePanel' | 'projectPage' | 'confluenceAbout';
 
 export interface BridgeContext {
   mode: 'forge' | 'preview';
@@ -39,7 +39,7 @@ export async function getBridge(): Promise<Bridge> {
     return {
       context: {
         mode: 'forge',
-        kind: type.includes('projectPage') ? 'projectPage' : 'issuePanel',
+        kind: type.startsWith('confluence') ? 'confluenceAbout' : type.includes('projectPage') ? 'projectPage' : 'issuePanel',
         issueKey: ctx.extension?.issue?.key,
         projectKey: ctx.extension?.project?.key,
       },
@@ -47,7 +47,8 @@ export async function getBridge(): Promise<Bridge> {
     };
   } catch {
     const params = new URLSearchParams(window.location.search);
-    const kind: ViewKind = params.get('view') === 'project' ? 'projectPage' : 'issuePanel';
+    const v = params.get('view');
+    const kind: ViewKind = v === 'project' ? 'projectPage' : v === 'confluence' ? 'confluenceAbout' : 'issuePanel';
     return {
       context: { mode: 'preview', kind, issueKey: params.get('issue') ?? 'ML-1', projectKey: 'ML' },
       call: <T,>(resolver: string, payload?: Record<string, unknown>) => previewInvoke<T>(resolver, payload ?? {}),

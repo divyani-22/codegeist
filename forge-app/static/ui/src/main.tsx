@@ -5,6 +5,7 @@ import './styles/app.css';
 import { getBridge, type Bridge } from './api/forgeBridge';
 import { IssuePanelView } from './views/IssuePanelView';
 import { ProjectControlRoom } from './views/ProjectControlRoom';
+import { ConfluenceAbout } from './views/ConfluenceAbout';
 
 class ErrorBoundary extends Component<{ children: ReactNode }, { error?: Error }> {
   state: { error?: Error } = {};
@@ -40,7 +41,9 @@ function App() {
           <a href="?view=panel">issue panel</a> · <a href="?view=project">project page</a>
         </div>
       )}
-      {bridge.context.kind === 'projectPage' ? <ProjectControlRoom bridge={bridge} /> : <IssuePanelView bridge={bridge} />}
+      {bridge.context.kind === 'projectPage' ? <ProjectControlRoom bridge={bridge} />
+        : bridge.context.kind === 'confluenceAbout' ? <ConfluenceAbout />
+        : <IssuePanelView bridge={bridge} />}
     </>
   );
 }

@@ -21,9 +21,9 @@ export function Histogram({ d }: { d: FeatureDrift }) {
             <div key={label} style={{ display: 'grid', gridTemplateColumns: 'minmax(70px,120px) 1fr', gap: 8, alignItems: 'center' }}>
               <span className="ma-caption" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={label}>{label}</span>
               <svg width="100%" height="16" aria-hidden>
-                <rect x="0" y="1" height="6" rx="1" fill={REF} width={`${(d.reference_hist[i] / max) * 88}%`} />
-                <rect x="0" y="9" height="6" rx="1" fill={PROD} width={`${(d.production_hist[i] / max) * 88}%`} />
-                <text x={`${Math.max(d.reference_hist[i], d.production_hist[i]) / max * 88 + 1}%`} y="12" fontSize="10" fill="#626f86">
+                <rect x="0" y="1" height="6" rx="1" fill={REF} width={`${(d.reference_hist[i] / max) * 72}%`} />
+                <rect x="0" y="9" height="6" rx="1" fill={PROD} width={`${(d.production_hist[i] / max) * 72}%`} />
+                <text x={`${Math.max(d.reference_hist[i], d.production_hist[i]) / max * 72 + 1}%`} y="12" fontSize="10" fill="#626f86">
                   {pct(d.reference_hist[i], 0)} → {pct(d.production_hist[i], 0)}
                 </text>
               </svg>

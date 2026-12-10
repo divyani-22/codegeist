@@ -50,6 +50,15 @@ modules:
       resolver:
         function: resolver
 
+  # Admin-only settings page. It exists so the app can be installed on Confluence as well as Jira:
+  # Forge only lets an app call a product's APIs after it is installed there, and installing requires a module.
+  confluence:globalSettings:
+    - key: modelaudit-confluence-about
+      title: ModelAudit
+      resource: modelaudit-ui
+      resolver:
+        function: resolver
+
   function:
     - key: resolver
       handler: index.handler
@@ -65,9 +74,12 @@ remotes:
     baseUrl: ${REMOTE_BASE_URL}
     operations:
       - compute
-    # Forward the signed-in user's token so the agent acts with that user's Jira/Confluence permissions.
+    # Forge forwards OAuth tokens to the remote as x-forge-oauth-user / x-forge-oauth-system headers.
+    # The agent prefers the user token (acts with that person's permissions) and falls back to the app token.
     auth:
       appUserToken:
+        enabled: true
+      appSystemToken:
         enabled: true
 
 permissions:

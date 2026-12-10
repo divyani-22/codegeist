@@ -1,0 +1,16 @@
+# Render Blueprint for the ModelAudit agent. Dashboard: New + > Blueprint > pick this repo.
+services:
+  - type: web
+    name: modelaudit-agent
+    runtime: docker
+    rootDir: agent-backend
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /health
+    plan: starter            # always-on; the free plan sleeps and makes Jira's first call time out
+    envVars:
+      - key: ENVIRONMENT
+        value: production
+      - key: FORGE_APP_ID    # paste the UUID (or the full ari:...app/<uuid>) that `forge register` wrote to manifest.yml
+        sync: false
+      - key: PUBLIC_BASE_URL # e.g. https://modelaudit-agent.onrender.com
+        sync: false

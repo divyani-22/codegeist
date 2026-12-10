@@ -13,13 +13,23 @@ import httpx
 log = logging.getLogger("modelaudit.push")
 
 
-def validate_push_url(url: str, allow_insecure: bool = False) -> str:
-    """Reject non-HTTPS and private/loopback targets (SSRF guard) unless explicitly in dev mode."""
+ATLASSIAN_SUFFIXES = ("atlassian.com", "atlassian.net")
+
+
+def host_matches(host: str, suffixes) -> bool:
+    host = (host or "").lower().rstrip(".")
+    return any(host == s or host.endswith("." + s) for s in suffixes)
+
+
+def validate_push_url(url: str, allow_insecure: bool = False, allowed_suffixes=()) -> str:
+    """SSRF guard: https only, optional host-suffix allowlist, and no private/loopback/link-local targets."""
     u = urlparse(url)
     if u.scheme not in ("https", "http") or not u.hostname:
         raise ValueError("push notification url must be http(s)")
     if allow_insecure:
         return url
+    if allowed_suffixes and not host_matches(u.hostname, allowed_suffixes):
+        raise ValueError("push notification host is not on the allowlist")
     if u.scheme != "https":
         raise ValueError("push notification url must use https")
     try:
@@ -40,7 +50,11 @@ class PushNotifier:
         self.client = client or httpx.Client(timeout=timeout)
         self.sent: list[dict] = []  # delivery log, useful for tests/diagnostics
 
-    def notify(self, config: dict, task: dict, final: bool) -> bool:
+    def notify(self, config: dict, task: dict, final: bool, forge_oauth_token: Optional[str] = None) -> bool:
+        """POST a status callback. Authorization policy:
+        1. credentials the caller registered in the push config always win (A2A contract);
+        2. otherwise the Forge OAuth token (user/system token, never the inbound FIT) is sent as a Bearer token,
+           but only to Atlassian-owned hosts, so a caller-chosen URL can never harvest the token."""
         url, token = config.get("url"), config.get("token")
         if not url:
             return False
@@ -50,8 +64,11 @@ class PushNotifier:
         if token:
             headers["X-A2A-Notification-Token"] = token
         auth = config.get("authentication") or {}
+        host = urlparse(url).hostname or ""
         if auth.get("credentials"):
             headers["Authorization"] = f"{auth.get('scheme', 'Bearer')} {auth['credentials']}"
+        elif forge_oauth_token and host_matches(host, ATLASSIAN_SUFFIXES):
+            headers["Authorization"] = f"Bearer {forge_oauth_token}"
         for attempt in range(self.retries):
             try:
                 r = self.client.post(url, json=payload, headers=headers)

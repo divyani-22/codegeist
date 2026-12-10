@@ -44,6 +44,7 @@ class TaskRecord:
     report: Optional[dict] = None
     audit: list[dict] = field(default_factory=list)
     push: Optional[dict] = None
+    push_bearer: Optional[str] = None  # Forge OAuth token, memory only (never persisted or returned)
     decision: Optional[str] = None
     actions: list[dict] = field(default_factory=list)
     source: str = "a2a"
@@ -57,7 +58,7 @@ class TaskRecord:
                 "artifacts": self.artifacts, "history": self.history[-20:]}
 
     def dump(self) -> dict:
-        d = {k: v for k, v in self.__dict__.items() if k != "push"}
+        d = {k: v for k, v in self.__dict__.items() if k not in ("push", "push_bearer")}
         d["state"] = self.state.value
         return d
 
@@ -129,10 +130,10 @@ class Orchestrator:
             if artifacts:
                 t.artifacts.extend(artifacts)
             self._persist()
-            push, wire = t.push, t.wire()
+            push, wire, bearer = t.push, t.wire(), t.push_bearer
         # A2A push contract: call back when the task reaches a terminal or blocking state.
         if push and (state.terminal or state == TaskState.INPUT_REQUIRED):
-            self._pool.submit(self.notifier.notify, push, wire, True)
+            self._pool.submit(self.notifier.notify, push, wire, True, bearer)
 
     def get(self, task_id: str) -> TaskRecord:
         t = self._tasks.get(task_id)
@@ -162,7 +163,8 @@ class Orchestrator:
 
     def _valid_push(self, cfg: dict) -> dict:
         try:
-            validate_push_url(cfg.get("url", ""), allow_insecure=self.settings.environment == "development")
+            validate_push_url(cfg.get("url", ""), allow_insecure=self.settings.environment == "development",
+                              allowed_suffixes=self.settings.push_host_suffixes)
         except ValueError as e:
             raise RpcError(INVALID_PARAMS, f"invalid push notification config: {e}")
         return {k: cfg.get(k) for k in ("url", "token", "authentication") if cfg.get(k)}
@@ -182,6 +184,7 @@ class Orchestrator:
                        project_key=ctx.get("projectKey"), source=source)
         if push:
             t.push = self._valid_push(push)
+        t.push_bearer = creds.token if creds else None
         user_msg = dict(message, taskId=t.id, contextId=t.context_id)
         t.history.append(user_msg)
         with self._lock:
@@ -258,6 +261,8 @@ class Orchestrator:
         if t.state != TaskState.INPUT_REQUIRED:
             raise RpcError(UNSUPPORTED_OPERATION, "task is still working; wait for it to ask for input")
         t.history.append(dict(message, taskId=t.id, contextId=t.context_id))
+        if creds:
+            t.push_bearer = creds.token
         decision = parse_decision(message_text(message), message_data(message))
         if not decision:
             self._set(t, TaskState.INPUT_REQUIRED, "I could not tell which option you chose. Reply with **Option A** "

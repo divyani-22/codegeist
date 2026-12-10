@@ -24,15 +24,27 @@ def get_orchestrator(request: Request) -> Orchestrator:
     return request.app.state.orchestrator
 
 
+def _atlassian_base(url: object) -> Optional[str]:
+    """FIT-signed apiBaseUrl is trusted, but still only accept https URLs on atlassian.com / atlassian.net."""
+    from urllib.parse import urlparse
+    from .push_notifier import ATLASSIAN_SUFFIXES, host_matches
+    if not isinstance(url, str):
+        return None
+    u = urlparse(url)
+    return url if u.scheme == "https" and host_matches(u.hostname or "", ATLASSIAN_SUFFIXES) else None
+
+
 def creds_from(request: Request, claims: FitClaims) -> Optional[Credentials]:
-    """Forge forwards the user's token as x-forge-oauth-user (needs auth.appUserToken in the manifest)."""
-    token = request.headers.get("x-forge-oauth-user")
+    """Forge forwards OAuth tokens as x-forge-oauth-user / x-forge-oauth-system (manifest remotes[].auth).
+    Prefer the user's token so writes carry that person's permissions; fall back to the app token.
+    The cloud id (and so every API base URL) comes from the signed FIT, never from the request body."""
+    token = request.headers.get("x-forge-oauth-user") or request.headers.get("x-forge-oauth-system")
     cloud = claims.cloud_id
     if not token or not cloud:
         return None
-    cloud = cloud.rsplit("/", 1)[-1]
-    base = (claims.raw.get("app") or {}).get("apiBaseUrl") if isinstance(claims.raw.get("app"), dict) else None
-    return Credentials(token=token, cloud_id=cloud, jira_base=base)
+    app = claims.raw.get("app")
+    base = _atlassian_base(app.get("apiBaseUrl") if isinstance(app, dict) else None)
+    return Credentials(token=token, cloud_id=cloud.rsplit("/", 1)[-1], jira_base=base)
 
 
 def _push_cfg(params: dict) -> Optional[dict]:

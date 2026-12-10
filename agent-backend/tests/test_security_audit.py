@@ -1,0 +1,115 @@
+"""Pre-deploy audit: credential handling for Atlassian calls and push callbacks."""
+import json
+import time
+
+import httpx
+import pytest
+
+from app.a2a.push_notifier import PushNotifier, validate_push_url
+from app.atlassian.client import AtlassianClient, Credentials
+from app.config import Settings
+from tests.conftest import APP_ID, auth, make_token
+from tests.test_a2a_lifecycle import TICKET, poll, rpc, user_msg
+
+
+# ---------------------------------------------------------------- credentials
+def test_app_id_aliases_and_ari_normalisation(monkeypatch):
+    assert Settings(forge_app_id=f"ari:cloud:ecosystem::app/{APP_ID}").forge_app_id == APP_ID
+    monkeypatch.setenv("APP_ID", f"ari:cloud:ecosystem::app/{APP_ID}")
+    monkeypatch.delenv("FORGE_APP_ID", raising=False)
+    s = Settings(_env_file=None)
+    assert s.forge_app_id == APP_ID and s.fit_audience == f"ari:cloud:ecosystem::app/{APP_ID}"
+
+
+def test_atlassian_calls_use_forwarded_token_and_cloud_id_from_fit():
+    seen = []
+
+    def handler(req: httpx.Request):
+        seen.append((str(req.url), req.headers["authorization"]))
+        return httpx.Response(200, json={"displayName": "Dana"}, headers={"content-type": "application/json"})
+
+    c = AtlassianClient(Credentials(token="user-token-xyz", cloud_id="cloud-abc"), httpx.Client(transport=httpx.MockTransport(handler)))
+    c.myself()
+    assert seen[0] == ("https://api.atlassian.com/ex/jira/cloud-abc/rest/api/3/myself", "Bearer user-token-xyz")
+    assert c.c.confluence == "https://api.atlassian.com/ex/confluence/cloud-abc"
+
+
+def test_creds_prefer_user_token_then_system_token_and_reject_foreign_api_base(env):
+    captured = {}
+    env.orch.client_factory = lambda creds: captured.setdefault("creds", creds) and env.fake
+
+    def go(headers, **claims):
+        captured.clear()
+        env.client.post("/a2a/json-rpc", headers=headers, json={"jsonrpc": "2.0", "id": 1, "method": "SendMessage",
+                        "params": {"message": user_msg("Something unrelated")}})
+        time.sleep(0.2)
+        return captured.get("creds")
+
+    tok = make_token(env.priv, app={"id": "x", "apiBaseUrl": "https://api.atlassian.com/ex/jira/cloud-abc"})
+    both = go({"authorization": f"Bearer {tok}", "x-forge-oauth-user": "U", "x-forge-oauth-system": "S"})
+    assert both.token == "U" and both.jira == "https://api.atlassian.com/ex/jira/cloud-abc"
+    only_sys = go({"authorization": f"Bearer {tok}", "x-forge-oauth-system": "S"})
+    assert only_sys.token == "S"
+    evil = make_token(env.priv, app={"id": "x", "apiBaseUrl": "https://evil.example.com/steal"})
+    c = go({"authorization": f"Bearer {evil}", "x-forge-oauth-user": "U"})
+    assert c.jira == "https://api.atlassian.com/ex/jira/cloud-abc"  # foreign base ignored, derived from cloudId
+    assert go({"authorization": f"Bearer {tok}"}) is None  # no forwarded token -> no Atlassian writes
+
+
+# ----------------------------------------------------------------------- push
+def _capture():
+    sent = []
+
+    def handler(req: httpx.Request):
+        sent.append(req)
+        return httpx.Response(200)
+    return sent, PushNotifier(retries=1, backoff=0, client=httpx.Client(transport=httpx.MockTransport(handler)))
+
+
+TASK = {"id": "t1", "contextId": "c1", "status": {"state": "TASK_STATE_COMPLETED"}}
+
+
+def test_forge_oauth_token_only_goes_to_atlassian_hosts():
+    sent, n = _capture()
+    n.notify({"url": "https://api.atlassian.com/hook"}, TASK, True, forge_oauth_token="OAUTH")
+    n.notify({"url": "https://hooks.attacker.io/hook"}, TASK, True, forge_oauth_token="OAUTH")
+    n.notify({"url": "https://atlassian.com.attacker.io/hook"}, TASK, True, forge_oauth_token="OAUTH")
+    assert sent[0].headers["authorization"] == "Bearer OAUTH"
+    assert "authorization" not in sent[1].headers and "authorization" not in sent[2].headers
+
+
+def test_caller_registered_credentials_take_precedence():
+    sent, n = _capture()
+    n.notify({"url": "https://api.atlassian.com/h", "authentication": {"scheme": "Bearer", "credentials": "CALLER"}},
+             TASK, True, forge_oauth_token="OAUTH")
+    assert sent[0].headers["authorization"] == "Bearer CALLER"
+
+
+def test_inbound_fit_is_never_echoed_in_push(env):
+    sent, notifier = _capture()
+    env.orch.notifier = notifier
+    fit = make_token(env.priv)
+    headers = {"authorization": f"Bearer {fit}", "x-forge-oauth-user": "FORGE-OAUTH-USER"}
+    env.orch.settings = env.orch.settings.model_copy(update={"environment": "development"})
+    out = env.client.post("/a2a/json-rpc", headers=headers, json={"jsonrpc": "2.0", "id": 1, "method": "SendMessage", "params": {
+        "message": user_msg(TICKET), "configuration": {"taskPushNotificationConfig": {"url": "http://localhost:9/cb"}}}})
+    tid = out.json()["result"]["task"]["id"]
+    poll(env, tid, "TASK_STATE_INPUT_REQUIRED")
+    time.sleep(0.3)
+    assert sent, "expected a callback"
+    for req in sent:
+        blob = json.dumps(dict(req.headers)) + req.content.decode()
+        assert fit not in blob and "FORGE-OAUTH-USER" not in blob  # localhost is not an Atlassian host
+    persisted = json.dumps(env.orch.get(tid).dump())
+    assert "FORGE-OAUTH-USER" not in persisted and fit not in persisted  # never written to disk
+
+
+# ----------------------------------------------------------------------- SSRF
+def test_ssrf_guard_and_optional_allowlist():
+    for bad in ("https://10.0.0.5/x", "https://192.168.1.1/x", "https://[::1]/x", "https://169.254.169.254/x", "http://api.atlassian.com/x"):
+        with pytest.raises(ValueError):
+            validate_push_url(bad)
+    with pytest.raises(ValueError, match="allowlist"):
+        validate_push_url("https://evil.example.com/x", allowed_suffixes=["atlassian.com"])
+    with pytest.raises(ValueError, match="allowlist"):
+        validate_push_url("https://atlassian.com.evil.io/x", allowed_suffixes=["atlassian.com"])
