@@ -1,4 +1,5 @@
-import api, { route } from '@forge/api';
+import { route } from '@forge/api';
+import { actor } from './principal';
 import type { SlaThresholds } from '../types/diagnostics';
 import { parseModelCard, parseTitle } from './modelCardParser';
 
@@ -37,7 +38,7 @@ function toCard(r: ContentResult['results'][number], base: string): ModelCardPag
 
 export async function searchModelCards(): Promise<ModelCardPage[]> {
   const cql = 'type = page AND title ~ "Model Card"';
-  const res = await api.asUser().requestConfluence(route`/wiki/rest/api/content/search?cql=${cql}&expand=body.storage&limit=50`);
+  const res = await actor().requestConfluence(route`/wiki/rest/api/content/search?cql=${cql}&expand=body.storage&limit=50`);
   const d = await ok<ContentResult>(res, 'Search Model Cards');
   const base = d._links?.base ?? '';
   return d.results.filter((r) => /^Model Card:/i.test(r.title)).map((r) => toCard(r, base));
@@ -64,11 +65,11 @@ export async function listCandidateSpaceKeys(): Promise<string[]> {
   const add = (list: { key: string }[] | undefined) => list?.forEach((x) => x.key && !keys.includes(x.key) && keys.push(x.key));
   for (const type of ['global', 'personal']) {
     try {
-      const res = await api.asUser().requestConfluence(route`/wiki/api/v2/spaces?type=${type}&status=current&limit=25`);
+      const res = await actor().requestConfluence(route`/wiki/api/v2/spaces?type=${type}&status=current&limit=25`);
       if (res.ok) add(((await res.json()) as { results: { key: string }[] }).results);
       else throw new ConfluenceError(res.status, 'List spaces (v2)');
     } catch {
-      const res = await api.asUser().requestConfluence(route`/wiki/rest/api/space?type=${type}&limit=25`);
+      const res = await actor().requestConfluence(route`/wiki/rest/api/space?type=${type}&limit=25`);
       if (res.ok) add(((await res.json()) as { results: { key: string }[] }).results);
     }
   }
@@ -79,14 +80,14 @@ export async function listCandidateSpaceKeys(): Promise<string[]> {
 /** Idempotency check across every space the user can see: the title is what identifies a seeded card. */
 export async function findPageByTitle(title: string): Promise<{ id: string; url: string } | undefined> {
   const cql = `type = page AND title = "${title.replace(/["\\]/g, '')}"`;
-  const res = await api.asUser().requestConfluence(route`/wiki/rest/api/content/search?cql=${cql}&limit=1`);
+  const res = await actor().requestConfluence(route`/wiki/rest/api/content/search?cql=${cql}&limit=1`);
   const d = await ok<ContentResult>(res, 'Find page');
   const r = d.results[0];
   return r ? { id: r.id, url: (d._links?.base ?? '') + (r._links?.webui ?? '') } : undefined;
 }
 
 async function spaceIdForKey(spaceKey: string): Promise<string> {
-  const res = await api.asUser().requestConfluence(route`/wiki/api/v2/spaces?keys=${spaceKey}&limit=1`);
+  const res = await actor().requestConfluence(route`/wiki/api/v2/spaces?keys=${spaceKey}&limit=1`);
   if (!res.ok) throw new ConfluenceError(res.status, 'Look up space');
   const d = (await res.json()) as { results: { id: string }[] };
   if (!d.results[0]) throw new ConfluenceError(404, 'Look up space');
@@ -96,7 +97,7 @@ async function spaceIdForKey(spaceKey: string): Promise<string> {
 /** Creates a page with the v2 API (the v1 create endpoint now answers 410 Gone). */
 async function createPage(spaceKey: string, title: string, storageHtml: string): Promise<{ id: string; url: string }> {
   const spaceId = await spaceIdForKey(spaceKey);
-  const res = await api.asUser().requestConfluence(route`/wiki/api/v2/pages`, {
+  const res = await actor().requestConfluence(route`/wiki/api/v2/pages`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
     body: JSON.stringify({ spaceId, status: 'current', title, body: { representation: 'storage', value: storageHtml } }),

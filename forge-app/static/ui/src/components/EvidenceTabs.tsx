@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import type { AuditEntry, DiagnosticReport } from '../../../../src/types/diagnostics';
+import type { Bridge } from '../api/forgeBridge';
+import { LedgerPanel } from './LedgerPanel';
 import { AuditTimeline } from './AuditTimeline';
 import { DriftTable } from './DriftTable';
 import { SlaComplianceBar } from './SlaComplianceBar';
@@ -8,7 +10,7 @@ import { healthColor, pct } from './format';
 
 type Tab = 'slices' | 'drift' | 'sla';
 
-export function EvidenceTabs({ report, audit }: { report: DiagnosticReport; audit: AuditEntry[] }) {
+export function EvidenceTabs({ report, audit, bridge }: { report: DiagnosticReport; audit: AuditEntry[]; bridge?: Bridge }) {
   const [tab, setTab] = useState<Tab>('slices');
   const tabs: [Tab, string][] = [['slices', 'Failing slices'], ['drift', 'Feature drift'], ['sla', 'SLA & audit log']];
   const onKey = (e: React.KeyboardEvent) => {
@@ -55,6 +57,7 @@ export function EvidenceTabs({ report, audit }: { report: DiagnosticReport; audi
               <h3 style={{ marginBottom: 8 }}>Audit trail</h3>
               <AuditTimeline entries={audit} />
             </section>
+            {bridge && <section><LedgerPanel bridge={bridge} /></section>}
           </div>
         )}
       </div>

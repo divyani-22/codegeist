@@ -40,6 +40,33 @@ flowchart LR
   CONN -. GetTask polling .-> A2A
 ```
 
+### Platform pillars
+
+```mermaid
+flowchart TB
+  subgraph Clients["Who calls ModelAudit"]
+    ENG[Engineer assigns @ModelAudit]
+    MCPC[Rovo Studio / Claude Code / Cursor]
+    DASH[Jira dashboard]
+  end
+  subgraph Forge["Forge app"]
+    AG[rovo:agentConnector<br/>Assignable agent, A2A 1.0]
+    MCP[rovo:mcp ModelAudit MCP<br/>3 read-only actions]
+    SK[rovo:skill ml-drift-forensics]
+    GAD[jira:dashboardGadget<br/>Fleet Health]
+    LED[(SHA-256 audit ledger<br/>Forge KVS)]
+    TWG[Teamwork Graph service<br/>live or Jira fallback]
+  end
+  BE[agent-backend<br/>drift + slice engine]
+  ENG --> AG --> BE
+  MCPC --> MCP --> BE
+  SK -. uses tools .-> MCP
+  MCP --> LED
+  DASH --> GAD --> BE
+  AG --> LED
+  TWG --> Panel[Issue panel: Blast Radius and Owners]
+```
+
 * The **assignment path** (Jira → connector → agent) and the **panel path** (UI → resolver → `invokeRemote` → agent) share one task store, so approving in a comment or in the panel produces the same result.
 * The agent acts with the **forwarded Forge OAuth token** (`x-forge-oauth-user`, falling back to `x-forge-oauth-system`). Forge only forwards these tokens when the **endpoint module itself** has an `auth` block (`appUserToken` / `appSystemToken`); enabling them on the `remotes` entry alone is not enough. The cloud ID and API base URLs come from the signed invocation token, never from a request body. There are no credentials in the repo.
 
@@ -100,6 +127,22 @@ The order matters: the Forge app ID is needed by the backend, and the backend UR
 4. Reply `Proceed with Option B` in the conversation, or press **Patch & retrain** in the panel. Two subtasks, a label and an attachment appear on the issue, and a new row appears in the Model Card's *ModelAudit changelog* table.
 5. Try `[ML-CHECK] CreditRank` (healthy: no false alarm) and `[ML-DRIFT] ChurnGuard` (moderate APAC covariate shift). **Upload CSV Check** on the project page runs the same engine on your own `reference.csv` / `production.csv` (`y_true`, `y_pred`, optional `y_score`).
 
+## Devpost Bonus Categories Guide
+
+Judges can check each pillar in a few minutes on the demo site.
+
+1. **Assignable agent.** Open an ML incident (for example `MI-3`), assign it to **ModelAudit**, wait for `INPUT REQUIRED`, then reply `Proceed with Option B`. Subtasks, a label, an attachment and a Model Card changelog row appear.
+2. **Forge MCP tools.** The app declares an MCP server (`ModelAudit MCP`) with three tools: `get-model-diagnostics`, `get-model-card-sla`, `verify-audit-ledger`. Add the server in Rovo Studio, or from Claude Code / Cursor using the Forge MCP endpoint shown in the Control Room's *Platform Integrations Status* card (the card's endpoint pattern is a placeholder to confirm against the Forge docs). Ask: "Use ModelAudit to diagnose MI-3, then verify its audit ledger." The `ml-drift-forensics` Rovo skill teaches an agent how to read the results and always asks a human before recommending a rollback.
+3. **Teamwork Graph blast radius.** In an issue panel with a report, open **Blast Radius & Owners**. A blue `TEAMWORK GRAPH` lozenge appears only when the Teamwork Graph really returned teams. On a site where it returns nothing (typical for a fresh developer site) the card says it was derived from Jira and the Model Card, and shows the probe result; it never labels fallback data as live.
+4. **Dashboard gadget and ledger.** Add **ModelAudit Fleet Health** to a Jira dashboard (mean health, SLA breaches, open drift tickets, per-model status). On an issue, open *SLA & audit log* and press **Verify Integrity**: the SHA-256 chain is recomputed and shown as `CHAIN VERIFIED · SHA-256`. Ledger entries are written when the panel observes a diagnostic, approval or remediation, so open the panel after an agent run.
+
+### Ledger and platform limits
+
+* The ledger chains `entryHash = SHA-256(index|timestamp|issueKey|actor|eventType|payloadHash|prevHash)` from a genesis hash of 64 zeros. It is tamper-**evident** (any edit, removal or reorder fails verification), not tamper-proof: someone with write access to the app's storage could rebuild a whole chain.
+* Events come from state the Forge side observes, so an agent run nobody opens in the panel is recorded the next time it is viewed or when an MCP tool reads the issue state.
+* The Teamwork Graph query is best-effort against a schema that is still evolving; `read:graph:jira` is the Teamwork Graph scope this CLI offers (it asks admins for org-wide read access).
+* `app.rovo` metadata is not part of the installed Forge manifest schema, so it is not set.
+
 ## What is real, and what is not
 
 * The statistics are real: PSI, KS, Wasserstein, Chi², Jensen–Shannon, null-rate deltas, 1- and 2-way slice mining with binomial significance tests, and a transparent 5-pillar health score (35/25/20/10/10) with every deduction shown.
@@ -112,7 +155,7 @@ The order matters: the Forge app ID is needed by the backend, and the backend UR
 
 ```powershell
 cd agent-backend; .\.venv\Scripts\python -m pytest -q          # 54 tests
-cd forge-app; npm run build; npm test                          # tsc + parser tests
+cd forge-app; npm run build; npm test                          # tsc + 17 node tests (parser, ledger, MCP router, Teamwork Graph)
 cd forge-app\static\ui; npm run build                          # tsc --noEmit + vite build
 cd forge-app; forge lint                                       # needs `forge login` + `forge register`
 ```

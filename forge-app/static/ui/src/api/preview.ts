@@ -1,7 +1,7 @@
 /** Local preview data layer (never bundled into behaviour inside Jira: only reached when getContext() fails). */
 import fixtures from './fixtures/reports.json';
 import type {
-  AuditEntry, DiagnosticReport, IssueState, MonitoredModel, ProjectOverview, RemediationId, SeedResult,
+  AuditEntry, BlastRadiusView, DiagnosticReport, IntegrationStatus, LedgerViewResult, IssueState, MonitoredModel, ProjectOverview, RemediationId, SeedResult,
 } from '../../../../src/types/diagnostics';
 
 const AGENT = (import.meta.env.VITE_AGENT_URL as string | undefined) ?? 'http://localhost:8000';
@@ -31,7 +31,7 @@ const TICKETS: Record<string, { summary: string; scenario: string }> = {
 
 interface Sim { state: IssueState['state']; report: DiagnosticReport | null; audit: AuditEntry[]; decision: RemediationId | null; message: string }
 const sims: Record<string, Sim> = {};
-let seeded = false;
+let seeded = new URLSearchParams(location.search).get('seeded') === '1';
 const ts = () => new Date().toISOString().replace(/\.\d+Z$/, 'Z');
 
 function snapshot(key: string): IssueState {
@@ -47,6 +47,28 @@ function snapshot(key: string): IssueState {
       : [],
     modelCard: { pageId: '4242', title: `Model Card: ${s?.report?.model_name ?? ''} ${s?.report?.model_version ?? ''}`, url: '#' },
   };
+}
+
+async function sha(text: string): Promise<string> {
+  const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+  return [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, '0')).join('');
+}
+
+/** Real SHA-256 chain over the simulated events so the preview exercises the same display code. */
+async function previewLedger(issueKey: string): Promise<LedgerViewResult> {
+  const s = sims[issueKey];
+  const types = ['DIAGNOSTIC_RUN', 'SLA_BREACH_DETECTED', 'HUMAN_APPROVAL_REQUESTED', ...(s?.decision ? ['REMEDIATION_APPROVED', 'SUBTASKS_CREATED', 'CONFLUENCE_UPDATED'] : [])];
+  const entries = [];
+  let prev = '0'.repeat(64);
+  for (const [i, t] of (s?.report ? types : []).entries()) {
+    const timestamp = ts();
+    const payloadHash = await sha(`${issueKey}:${t}`);
+    const actor = t === 'REMEDIATION_APPROVED' ? 'Jira user (issue panel)' : 'ModelAudit';
+    const entryHash = await sha([i, timestamp, issueKey, actor, t, payloadHash, prev].join('|'));
+    entries.push({ index: i, timestamp, issueKey, actor, eventType: t, payloadHash, prevHash: prev, entryHash });
+    prev = entryHash;
+  }
+  return { entries, verification: { valid: true, entryCount: entries.length, headHash: prev, verifiedAt: new Date().toISOString() } };
 }
 
 export async function previewInvoke<T>(name: string, payload: Record<string, unknown>): Promise<T> {
@@ -101,6 +123,21 @@ export async function previewInvoke<T>(name: string, payload: Record<string, unk
         },
       } as ProjectOverview as T;
     }
+    case 'ledger.view':
+      return (await previewLedger(new URLSearchParams(location.search).get('issue') ?? key)) as T;
+    case 'twg.blastRadius':
+      return {
+        source: 'jira-fallback', owningTeams: payload.owner ? [{ name: String(payload.owner), memberCount: null }] : [],
+        recommendedReviewers: [{ accountId: 'preview', displayName: 'Preview Engineer', reason: 'Assignee of this incident' }],
+        twgConnectivity: { reachable: false, detail: 'preview mode: Teamwork Graph is not called' },
+      } as BlastRadiusView as T;
+    case 'integrations.status':
+      return {
+        agent: { reachable: true }, twg: { reachable: false, detail: 'preview mode: Teamwork Graph is not called' },
+        ledger: { entries: Object.keys(sims).length * 4, issues: Object.keys(sims).length, allValid: true },
+      } as IntegrationStatus as T;
+    case 'fleet.overview':
+      return (await previewInvoke<ProjectOverview>('project.overview', {})) as T;
     case 'project.seed': {
       await wait(900);
       const created = !seeded;

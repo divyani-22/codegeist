@@ -1,8 +1,10 @@
 import Resolver from '@forge/resolver';
 import { kvs } from '@forge/kvs';
 import { backend, BackendError, type ModelCardPayload } from './services/backendClient';
-import { getIssue, findOpenIssuesForModel } from './services/jiraService';
+import { getIssue, findOpenIssuesForModel, listProjectIssueKeys } from './services/jiraService';
 import { matchCard, searchModelCards, type ModelCardPage } from './services/confluenceService';
+import { ledgerView, recordFromState } from './services/auditLedgerService';
+import { getOrganizationalBlastRadius, twgConnectivity } from './services/teamworkGraphService';
 import { getSeedRecord, seedDemoWorkspace } from './services/seederService';
 import type {
   CsvRequest, DiagnosticReport, IssueState, MonitoredModel, ProjectOverview, RemediationId, SeedResult,
@@ -32,11 +34,17 @@ function friendly(e: unknown): never {
 
 const toPayload = (c: ModelCardPage): ModelCardPayload => ({ pageId: c.pageId, title: c.title, url: c.url, sla: c.sla });
 
+/** The ledger is a side record: a ledger failure must never block the panel. */
+async function recorded(st: IssueState, actor: string): Promise<IssueState> {
+  await recordFromState(st, actor).catch(() => undefined);
+  return st;
+}
+
 // ------------------------------------------------------------------ Issue panel
 resolver.define('panel.getState', async (req): Promise<IssueState> => {
   const { issueKey } = ctx(req);
   try {
-    return await backend.issueState(need(issueKey, 'Issue'));
+    return await recorded(await backend.issueState(need(issueKey, 'Issue')), 'ModelAudit');
   } catch (e) {
     return friendly(e);
   }
@@ -54,7 +62,7 @@ resolver.define('panel.diagnose', async (req): Promise<IssueState> => {
     } catch {
       /* Confluence unavailable: the agent falls back to its own lookup / seeded defaults */
     }
-    return await backend.diagnose(key, { summary: issue.summary, description: issue.description, projectKey: projectKey ?? issue.projectKey, modelCard: card });
+    return await recorded(await backend.diagnose(key, { summary: issue.summary, description: issue.description, projectKey: projectKey ?? issue.projectKey, modelCard: card }), 'ModelAudit');
   } catch (e) {
     return friendly(e);
   }
@@ -65,10 +73,18 @@ resolver.define('panel.decide', async (req): Promise<IssueState> => {
   const decision = (req.payload as { decision?: string }).decision;
   if (decision !== 'rollback' && decision !== 'patch_retrain' && decision !== 'monitor') throw new Error('Unknown remediation option');
   try {
-    return await backend.decide(need(issueKey, 'Issue'), decision as RemediationId);
+    return await recorded(await backend.decide(need(issueKey, 'Issue'), decision as RemediationId), 'Jira user (issue panel)');
   } catch (e) {
     return friendly(e);
   }
+});
+
+resolver.define('ledger.view', async (req) => ledgerView(need(ctx(req).issueKey, 'Issue')));
+
+resolver.define('twg.blastRadius', async (req) => {
+  const { issueKey } = ctx(req);
+  const owner = (req.payload as { owner?: string | null } | undefined)?.owner ?? null;
+  return getOrganizationalBlastRadius(need(issueKey, 'Issue'), undefined, owner);
 });
 
 // -------------------------------------------------------------- Project control room
@@ -153,6 +169,54 @@ resolver.define('project.csvReport', async (req): Promise<DiagnosticReport> => {
   } catch (e) {
     return friendly(e);
   }
+});
+
+/** Site-wide fleet view for the dashboard gadget (a gadget has no project context). */
+resolver.define('fleet.overview', async (req): Promise<ProjectOverview> => {
+  const base = ctx(req).siteUrl.replace(/\/$/, '');
+  const cards = await searchModelCards();
+  const models: MonitoredModel[] = await Promise.all(
+    cards.map(async (c) => {
+      const scenarioId = SCENARIO_BY_NAME[c.modelName.toLowerCase()] ?? null;
+      let report: DiagnosticReport | null = null;
+      if (scenarioId) report = await cachedScenarioReport(scenarioId).catch(() => null);
+      const issues = await findOpenIssuesForModel(null, c.modelName).catch(() => []);
+      return {
+        pageId: c.pageId, title: c.title, url: c.url, modelName: c.modelName, modelVersion: c.modelVersion, sla: c.sla, scenarioId,
+        healthScore: report?.health.score ?? null, severity: report?.severity ?? null, lastCheck: report?.generated_at ?? null,
+        slaBreaches: report?.sla_breaches ?? null,
+        openIssues: issues.map((i) => ({ key: i.key, summary: i.summary, url: `${base}/browse/${i.key}` })),
+      };
+    }),
+  );
+  const scored = models.filter((m) => m.healthScore !== null);
+  return {
+    models, seeded: models.length > 0,
+    summary: {
+      monitored: models.length, activeBreaches: models.reduce((n, m) => n + (m.slaBreaches ?? 0), 0),
+      openDriftTickets: models.reduce((n, m) => n + m.openIssues.length, 0),
+      meanHealth: scored.length ? Math.round(scored.reduce((n, m) => n + (m.healthScore ?? 0), 0) / scored.length) : null,
+    },
+  };
+});
+
+resolver.define('integrations.status', async (req) => {
+  const { projectKey } = ctx(req);
+  const [twg, agent] = await Promise.all([
+    twgConnectivity(),
+    backend.scenarios().then(() => ({ reachable: true as const }), () => ({ reachable: false as const })),
+  ]);
+  let ledgerEntries = 0;
+  let ledgerIssues = 0;
+  let ledgerAllValid = true;
+  if (projectKey) {
+    const keys = await listProjectIssueKeys(projectKey).catch(() => [] as string[]);
+    for (const k of keys) {
+      const v = await ledgerView(k).catch(() => null);
+      if (v && v.verification.entryCount) { ledgerIssues++; ledgerEntries += v.verification.entryCount; ledgerAllValid = ledgerAllValid && v.verification.valid; }
+    }
+  }
+  return { agent, twg, ledger: { entries: ledgerEntries, issues: ledgerIssues, allValid: ledgerAllValid } };
 });
 
 export const handler = resolver.getDefinitions();

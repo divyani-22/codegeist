@@ -5,6 +5,7 @@ import './styles/app.css';
 import { getBridge, type Bridge } from './api/forgeBridge';
 import { IssuePanelView } from './views/IssuePanelView';
 import { ProjectControlRoom } from './views/ProjectControlRoom';
+import { DashboardGadgetView } from './views/DashboardGadgetView';
 import { ConfluenceAbout } from './views/ConfluenceAbout';
 
 class ErrorBoundary extends Component<{ children: ReactNode }, { error?: Error }> {
@@ -38,10 +39,11 @@ function App() {
       {bridge.context.mode === 'preview' && (
         <div className="ma-preview-bar">
           Local preview — data from {`${import.meta.env.VITE_AGENT_URL ?? 'bundled fixtures / local agent'}`}. Switch view:&nbsp;
-          <a href="?view=panel">issue panel</a> · <a href="?view=project">project page</a>
+          <a href="?view=panel">issue panel</a> · <a href="?view=project">project page</a> · <a href="?view=gadget">dashboard gadget</a>
         </div>
       )}
-      {bridge.context.kind === 'projectPage' ? <ProjectControlRoom bridge={bridge} />
+      {bridge.context.kind === 'dashboardGadget' ? <DashboardGadgetView bridge={bridge} />
+        : bridge.context.kind === 'projectPage' ? <ProjectControlRoom bridge={bridge} />
         : bridge.context.kind === 'confluenceAbout' ? <ConfluenceAbout />
         : <IssuePanelView bridge={bridge} />}
     </>

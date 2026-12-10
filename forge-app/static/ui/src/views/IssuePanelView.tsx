@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { IssueState, RemediationId } from '../../../../src/types/diagnostics';
 import type { Bridge } from '../api/forgeBridge';
+import { BlastRadius } from '../components/BlastRadius';
 import { AuditTimeline } from '../components/AuditTimeline';
 import { EvidenceTabs } from '../components/EvidenceTabs';
 import { ExternalLink } from '../components/ExternalLink';
@@ -123,7 +124,9 @@ export function IssuePanelView({ bridge }: { bridge: Bridge }) {
         </div>
       )}
 
-      {report && <EvidenceTabs report={report} audit={st?.audit ?? []} />}
+      {report && <BlastRadius bridge={bridge} owner={report.sla.owner} />}
+
+      {report && <EvidenceTabs report={report} audit={st?.audit ?? []} bridge={bridge} />}
     </div>
   );
 }

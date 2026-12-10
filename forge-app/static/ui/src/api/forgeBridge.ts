@@ -7,7 +7,7 @@
  */
 import { previewInvoke } from './preview';
 
-export type ViewKind = 'issuePanel' | 'projectPage' | 'confluenceAbout';
+export type ViewKind = 'issuePanel' | 'projectPage' | 'confluenceAbout' | 'dashboardGadget';
 
 export interface BridgeContext {
   mode: 'forge' | 'preview';
@@ -33,13 +33,16 @@ export async function getBridge(): Promise<Bridge> {
     // Imported lazily: @forge/bridge throws at load time when not running inside Jira.
     const { invoke, view } = await import('@forge/bridge');
     const ctx = (await withTimeout(view.getContext(), 1500)) as {
-      extension?: { type?: string; issue?: { key?: string }; project?: { key?: string } };
+      moduleKey?: string;
+      extension?: { type?: string; moduleKey?: string; issue?: { key?: string }; project?: { key?: string } };
     };
     const type = ctx.extension?.type ?? '';
+    const moduleKey = ctx.moduleKey ?? ctx.extension?.moduleKey ?? '';
     return {
       context: {
         mode: 'forge',
-        kind: type.startsWith('confluence') ? 'confluenceAbout' : type.includes('projectPage') ? 'projectPage' : 'issuePanel',
+        kind: type.includes('dashboardGadget') || moduleKey === 'model-audit-fleet-gadget' ? 'dashboardGadget'
+          : type.startsWith('confluence') ? 'confluenceAbout' : type.includes('projectPage') ? 'projectPage' : 'issuePanel',
         issueKey: ctx.extension?.issue?.key,
         projectKey: ctx.extension?.project?.key,
       },
@@ -48,7 +51,7 @@ export async function getBridge(): Promise<Bridge> {
   } catch {
     const params = new URLSearchParams(window.location.search);
     const v = params.get('view');
-    const kind: ViewKind = v === 'project' ? 'projectPage' : v === 'confluence' ? 'confluenceAbout' : 'issuePanel';
+    const kind: ViewKind = v === 'gadget' ? 'dashboardGadget' : v === 'project' ? 'projectPage' : v === 'confluence' ? 'confluenceAbout' : 'issuePanel';
     return {
       context: { mode: 'preview', kind, issueKey: params.get('issue') ?? 'ML-1', projectKey: 'ML' },
       call: <T,>(resolver: string, payload?: Record<string, unknown>) => previewInvoke<T>(resolver, payload ?? {}),

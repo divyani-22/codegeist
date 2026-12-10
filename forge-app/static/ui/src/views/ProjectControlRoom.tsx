@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { CsvRequest, DiagnosticReport, MonitoredModel, ProjectOverview, SeedResult } from '../../../../src/types/diagnostics';
 import type { Bridge } from '../api/forgeBridge';
+import { IntegrationsBar } from '../components/IntegrationsBar';
 import { EvidenceTabs } from '../components/EvidenceTabs';
 import { ExternalLink, setPreviewMode } from '../components/ExternalLink';
 import { IconAlert, IconCheck, IconClose, IconFile, IconPlus, IconUpload } from '../components/Icons';
@@ -202,6 +203,8 @@ export function ProjectControlRoom({ bridge }: { bridge: Bridge }) {
           {seed.notes.map((n) => <p key={n} className="ma-caption">{n}</p>)}
         </section>
       )}
+
+      <IntegrationsBar bridge={bridge} />
 
       <section className="ma-summary" aria-label="Fleet summary">
         {[

@@ -66,9 +66,79 @@ modules:
       resolver:
         function: resolver
 
+  # Fleet-health tile for any Jira dashboard. Same Custom UI bundle; the view is chosen from the module key.
+  jira:dashboardGadget:
+    - key: model-audit-fleet-gadget
+      title: ModelAudit Fleet Health
+      description: Mean health, active SLA breaches, open drift tickets and per-model status for every model with a Confluence Model Card.
+      thumbnail: resource:agent-resources;icons/fleet-gadget.svg
+      resource: modelaudit-ui
+      resolver:
+        function: resolver
+      refreshable: true
+      edit:
+        resource: modelaudit-ui
+
+  # ---- Forge MCP: three read-only actions exposed as MCP tools and as a Rovo skill's tools -----------------
+  action:
+    - key: get-model-diagnostics
+      function: mcp-get-model-diagnostics
+      actionVerb: GET
+      description: Health score, most drifted features, worst failing cohort and failed SLA checks for a Jira ML incident or a named model.
+      inputs:
+        issueKey:
+          title: Issue key
+          description: Jira issue key of the ML incident, for example MI-3. Provide this or modelName.
+          type: string
+        modelName:
+          title: Model name
+          description: Name of a monitored model, for example FraudShield. Provide this or issueKey.
+          type: string
+    - key: get-model-card-sla
+      function: mcp-get-model-card-sla
+      actionVerb: GET
+      description: SLA thresholds (min precision, max PSI, max null rate), owner and previous stable version from the model's Confluence Model Card.
+      inputs:
+        modelName:
+          title: Model name
+          description: Name of the monitored model, for example FraudShield.
+          type: string
+    - key: verify-audit-ledger
+      function: mcp-verify-audit-ledger
+      actionVerb: GET
+      description: Verifies the SHA-256 hash chain of a Jira issue's audit ledger and returns whether it is intact, its length and the latest hash.
+      inputs:
+        issueKey:
+          title: Issue key
+          description: Jira issue key whose audit ledger should be verified, for example MI-3.
+          type: string
+
+  rovo:mcp:
+    - key: model-audit-mcp
+      name: ModelAudit MCP
+      tools:
+        - get-model-diagnostics
+        - get-model-card-sla
+        - verify-audit-ledger
+
+  rovo:skill:
+    - key: ml-drift-forensics-skill
+      path: resource:agent-resources;skills/ml-drift-forensics
+      dependencies:
+        tools:
+          - get-model-diagnostics
+          - get-model-card-sla
+          - verify-audit-ledger
+
   function:
     - key: resolver
       handler: index.handler
+    - key: mcp-get-model-diagnostics
+      handler: mcpActions.getModelDiagnostics
+    - key: mcp-get-model-card-sla
+      handler: mcpActions.getModelCardSla
+    - key: mcp-verify-audit-ledger
+      handler: mcpActions.verifyAuditLedger
 
 resources:
   - key: modelaudit-ui
@@ -101,4 +171,5 @@ permissions:
     - read:space:confluence
     - read:page:confluence
     - write:page:confluence
+    - read:graph:jira
     - storage:app

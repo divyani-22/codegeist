@@ -10,7 +10,7 @@
     "build:ui": "npm --prefix static/ui run build",
     "build:all": "npm run build && npm run build:ui",
     "lint": "forge lint",
-    "test": "node --experimental-strip-types --test test/modelCardParser.test.ts"
+    "test": "node --experimental-strip-types --test test/*.test.ts"
   },
   "dependencies": {
     "@forge/api": "^7.0.0",

@@ -1,0 +1,79 @@
+import { useCallback, useEffect, useState } from 'react';
+import type { ProjectOverview } from '../../../../src/types/diagnostics';
+import type { Bridge } from '../api/forgeBridge';
+import { ExternalLink, setPreviewMode } from '../components/ExternalLink';
+import { HealthScoreRing } from '../components/HealthScoreRing';
+import { IconAlert, IconRefresh } from '../components/Icons';
+import { StatusLozenge } from '../components/StatusLozenge';
+import { healthColor, severityLabel, severityTone } from '../components/format';
+
+const GADGET_LOZENGE = { critical: 'Critical drift', warning: 'Moderate drift', healthy: 'Healthy' } as const;
+
+export function DashboardGadgetView({ bridge }: { bridge: Bridge }) {
+  const [ov, setOv] = useState<ProjectOverview | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => setPreviewMode(bridge.context.mode === 'preview'), [bridge]);
+
+  const load = useCallback(async () => {
+    setBusy(true);
+    try {
+      setErr(null);
+      setOv(await bridge.call<ProjectOverview>('fleet.overview'));
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : 'Could not load fleet health');
+    }
+    setBusy(false);
+  }, [bridge]);
+  useEffect(() => { void load(); }, [load]);
+
+  const s = ov?.summary;
+  return (
+    <div className="ma-gadget">
+      <div className="ma-gadget__top">
+        {s?.meanHealth != null ? <HealthScoreRing score={s.meanHealth} size={56} /> : <div style={{ width: 56, height: 56 }} aria-hidden="true" />}
+        <div className="ma-gadget__stats ma-grow">
+          <div className="ma-gadget__stat"><span className="ma-caption">SLA breaches</span><strong style={{ color: s && s.activeBreaches > 0 ? '#c9372c' : undefined }}>{s ? s.activeBreaches : '—'}</strong></div>
+          <div className="ma-gadget__stat"><span className="ma-caption">Open drift tickets</span><strong>{s ? s.openDriftTickets : '—'}</strong></div>
+        </div>
+        <button className="ma-btn ma-btn--subtle" onClick={load} disabled={busy} aria-label="Refresh fleet health">
+          {busy ? <span className="ma-spinner" /> : <IconRefresh />}
+        </button>
+      </div>
+
+      {err && <div className="ma-banner ma-banner--critical" role="alert"><div className="ma-row"><IconAlert />{err}</div></div>}
+      {!ov && !err && <p className="ma-muted" style={{ margin: 0 }} aria-busy="true">Loading fleet health…</p>}
+
+      {ov && ov.models.length === 0 && (
+        <div className="ma-empty">
+          <h3>No monitored models yet</h3>
+          <p style={{ margin: 0 }}>Open the ModelAudit page in a Jira project and choose <strong>Seed Demo Workspace</strong>, or add a Confluence page titled “Model Card: &lt;name&gt; &lt;version&gt;”.</p>
+        </div>
+      )}
+
+      {ov && ov.models.length > 0 && (
+        <ul className="ma-gadget__list" aria-label="Models">
+          {ov.models.map((m) => {
+            const sev = m.severity;
+            const tone = severityTone(sev);
+            return (
+              <li key={m.pageId} className="ma-gadget__item">
+                <div style={{ minWidth: 0 }}>
+                  <div style={{ fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{m.modelName} <span className="ma-pill">{m.modelVersion}</span></div>
+                  <div className="ma-row" style={{ gap: 6, flexWrap: 'nowrap' }}>
+                    {m.healthScore === null ? <span className="ma-caption">Not checked</span> : (
+                      <><span className="ma-minibar" role="img" aria-label={`Health ${m.healthScore} of 100`}><span style={{ width: `${m.healthScore}%`, background: healthColor(m.healthScore) }} /></span>
+                        <span className="num ma-caption">{m.healthScore}</span></>)}
+                  </div>
+                  <div className="ma-caption">{m.openIssues.length === 0 ? 'No open ticket' : m.openIssues.slice(0, 2).map((i, n) => (
+                    <span key={i.key}>{n > 0 && ', '}<ExternalLink href={i.url}>{i.key}</ExternalLink></span>))}</div>
+                </div>
+                <StatusLozenge tone={tone}>{sev ? GADGET_LOZENGE[sev].toUpperCase() : severityLabel(sev)}</StatusLozenge>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </div>
+  );
+}

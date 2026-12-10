@@ -200,3 +200,42 @@ export interface CsvRequest {
   max_psi: number;
   max_null_rate: number;
 }
+
+// ------------------------------------------------------------------ audit ledger / Teamwork Graph / status
+export interface LedgerEntryView {
+  index: number;
+  timestamp: string;
+  issueKey: string;
+  actor: string;
+  eventType: string;
+  payloadHash: string;
+  prevHash: string;
+  entryHash: string;
+}
+
+export interface ChainVerificationView {
+  valid: boolean;
+  entryCount: number;
+  headHash: string;
+  verifiedAt: string;
+  brokenAt?: number;
+  reason?: string;
+}
+
+export interface LedgerViewResult {
+  entries: LedgerEntryView[];
+  verification: ChainVerificationView;
+}
+
+export interface BlastRadiusView {
+  source: 'teamwork-graph-live' | 'jira-fallback';
+  owningTeams: { name: string; memberCount: number | null }[];
+  recommendedReviewers: { accountId?: string; displayName: string; reason: string }[];
+  twgConnectivity: { reachable: boolean; detail: string };
+}
+
+export interface IntegrationStatus {
+  agent: { reachable: boolean };
+  twg: { reachable: boolean; detail: string };
+  ledger: { entries: number; issues: number; allValid: boolean };
+}
