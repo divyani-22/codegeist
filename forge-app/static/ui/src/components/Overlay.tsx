@@ -5,19 +5,19 @@ import { useDialogFocus, usePresence } from './motion';
 /** Side panel (Atlassian panel motion). Stays mounted while it animates out; reopening mid-exit reverses it. */
 export function Drawer({ open, title, subtitle, onClose, children }: { open: boolean; title: string; subtitle?: string; onClose: () => void; children: ReactNode }) {
   const { mounted, state } = usePresence(open, 250);
-  const ref = useRef<HTMLElement>(null);
+  const ref = useRef<HTMLDivElement>(null);
   const titleId = useId();
   useDialogFocus(open && mounted, ref, onClose);
   if (!mounted) return null;
   return (
     <div className="ma-overlay" data-state={state} onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <aside ref={ref} className="ma-drawer" role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1}>
+      <div ref={ref} className="ma-drawer" role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1}>
         <div className="ma-drawer__head">
           <div className="ma-grow"><h2 id={titleId}>{title}</h2>{subtitle && <div className="ma-caption">{subtitle}</div>}</div>
           <button className="ma-btn ma-btn--subtle ma-btn--icon" onClick={onClose} aria-label="Close"><IconClose /></button>
         </div>
         <div className="ma-drawer__body">{children}</div>
-      </aside>
+      </div>
     </div>
   );
 }
