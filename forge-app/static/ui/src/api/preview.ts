@@ -49,7 +49,7 @@ function snapshot(key: string): IssueState {
       model: s.report.model_name,
       headline: `2 earlier incidents mention ${s.report.model_name}. Most recent recorded decision: rollback on ML-0 (Done).`,
       incidents: [
-        { key: 'ML-0', summary: `${s.report.model_name} v2.3 precision dip after feature store migration`, status: 'Done', done: true, decision: 'rollback', created: '2026-03-02' },
+        { key: 'ML-0', summary: `${s.report.model_name} ${s.report.sla.previous_stable_version} precision dip after feature store migration`, status: 'Done', done: true, decision: 'rollback', created: '2026-03-02' },
         { key: 'ML-9', summary: `${s.report.model_name} latency alert`, status: 'To Do', done: false, decision: null, created: '2026-02-11' },
       ],
       pages: [{ title: `Postmortem: ${s.report.model_name} March incident`, url: '#' }], byDecision: { rollback: ['ML-0'] },

@@ -70,6 +70,8 @@ export function IssuePanelView({ bridge }: { bridge: Bridge }) {
   const report = st?.report ?? null;
   const working = state === 'working' || (busy && !report);
   const firstLoad = !st && !err;
+  const chosenIdx = report && st?.decision ? report.options.findIndex((o) => o.id === st.decision) : -1;
+  const chosenLabel = chosenIdx >= 0 ? `Option ${'ABC'[chosenIdx] ?? ''}` : null;
 
   return (
     <div className="ma-section ma-stack" style={{ gap: 'var(--ds-space-200)' }} aria-busy={firstLoad || working}>
@@ -93,7 +95,7 @@ export function IssuePanelView({ bridge }: { bridge: Bridge }) {
         )}
       </header>
 
-      {st && state !== 'none' && <LifecycleStepper state={state} />}
+      {st && state !== 'none' && <LifecycleStepper state={state} chosen={chosenLabel} />}
 
       {err && (
         <div className="ma-banner ma-banner--critical" role="alert">
