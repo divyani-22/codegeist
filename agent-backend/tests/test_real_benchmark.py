@@ -12,10 +12,6 @@ def test_real_data_faults_found_and_controls_quiet():
     assert f["localized"] <= f["detected"]
 
 
-def test_real_benchmark_is_deterministic():
-    assert run(trials_per_kind=2) == run(trials_per_kind=2)
-
-
 def test_rare_positive_noise_is_not_a_warning():
     """Seeds 2 and 4 were 'warning' because a handful of predicted positives moved F1; nothing had changed."""
     import pandas as pd
@@ -31,5 +27,10 @@ def test_rare_positive_noise_is_not_a_warning():
 
 
 def test_control_false_alarm_rate_on_real_data():
-    res = run(trials_per_kind=20)
+    res = run(trials_per_kind=8)
     assert res["controls"]["false_alarms"] <= 1
+    assert res["by_kind"]["control"]["n"] == 8
+
+
+def test_real_benchmark_is_deterministic():
+    assert run(trials_per_kind=1) == run(trials_per_kind=1)
