@@ -164,6 +164,10 @@ Requirement: this manifest uses `rovo:agent.skills` and `rovo:skill.source`, whi
 * **Polling, not push (a deliberate trade-off).** The manifest declares `pushNotifications: false`, so Jira polls `GetTask`. Push delivery is implemented and tested, but on the live site Atlassian's callback endpoint (`a2a.atlassian.com`) answered `401` to every credential we tried (system token, user token and the invocation token, under the `ForgeToken` scheme Jira requested), so it is switched off. The notes below describe how that code behaves. Confluence pages are created and updated through the v2 API, because the v1 create endpoint now returns `410 Gone`.
 * Push callbacks (implemented, off by default): the agent sends them on blocking/terminal states, with the caller's registered credentials if given; otherwise the Forge OAuth token goes only to `atlassian.com` / `atlassian.net` hosts. The inbound invocation token is never forwarded. Webhook URLs must be public HTTPS (private, loopback and link-local targets are refused; set `PUSH_ALLOWED_HOSTS` to enforce a host allowlist).
 
+## Real-data check (public dataset)
+
+`datasets/real/ulb_creditcard/` holds `reference.csv` and `production.csv` built from the public ULB credit-card fraud dataset (day 1 vs day 2, nothing injected). Upload both in **Upload CSV Check** (Min precision `0.95`) to see the engine on real data: health 60/100, precision 0.975 to 0.879, and real feature drift. Negatives are down-sampled and the features are anonymised; read `datasets/real/ulb_creditcard/README.md` for the caveats and licence.
+
 ## Verify
 
 ```powershell

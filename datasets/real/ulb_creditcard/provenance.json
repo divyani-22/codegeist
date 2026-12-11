@@ -1,0 +1,44 @@
+{
+  "source_sha256": "76274b691b16a6c49d3f159c883398e03ccd6d1ee12d9d8ee38f4b4b98551a89",
+  "seed": 7,
+  "keep_legit_fraction": 0.15,
+  "threshold": 0.3,
+  "model_inputs": [
+    "V4",
+    "V14",
+    "V26",
+    "V9",
+    "V27",
+    "V21",
+    "V6",
+    "log_amount"
+  ],
+  "columns": [
+    "y_true",
+    "y_pred",
+    "y_score",
+    "amount",
+    "amount_band",
+    "V4",
+    "V14",
+    "V26",
+    "V9",
+    "V27",
+    "V21",
+    "V6"
+  ],
+  "reference": {
+    "rows": 14661,
+    "fraud": 135,
+    "bytes": 1090407,
+    "precision": 0.975,
+    "recall": 0.289
+  },
+  "production": {
+    "rows": 20881,
+    "fraud": 211,
+    "bytes": 1551264,
+    "precision": 0.879,
+    "recall": 0.483
+  }
+}
