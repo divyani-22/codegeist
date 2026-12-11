@@ -11,6 +11,7 @@ export function SliceFailureChart({ slices }: { slices: SliceFailure[] }) {
   const max = Math.max(...slices.flatMap((s) => [s.error_rate, s.baseline_error_rate])) * 1.15;
   return (
     <div className="ma-stack" style={{ gap: 12 }}>
+      {slices.length > 1 && (<>
       <div className="ma-legend">
         <span><i className="ma-swatch" style={{ background: BASE }} />Baseline error rate</span>
         <span><i className="ma-swatch" style={{ background: PROD }} />Production error rate</span>
@@ -29,11 +30,12 @@ export function SliceFailureChart({ slices }: { slices: SliceFailure[] }) {
           </div>
         ))}
       </div>
+      </>)}
       <div className="ma-table-wrap">
         <table className="ma-table">
           <caption className="ma-sr">Ranked failing cohorts</caption>
           <thead><tr>
-            <th scope="col">#</th><th scope="col">Cohort</th><th scope="col" className="num">Traffic</th>
+            <th scope="col" className="num">#</th><th scope="col">Cohort</th><th scope="col" className="num">Traffic</th>
             <th scope="col" className="num">Precision</th><th scope="col" className="num">Error share</th>
           </tr></thead>
           <tbody>
