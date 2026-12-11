@@ -14,6 +14,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+from app.ml.csvio import read_csv_path
 from app.ml.pipeline import run_diagnostics
 from app.ml.schemas import SlaThresholds
 
@@ -55,7 +56,7 @@ def run_trial(df: pd.DataFrame, kind: str, seed: int) -> dict:
 
 
 def run(trials_per_kind: int = 20) -> dict:
-    df = pd.read_csv(DATA)
+    df = read_csv_path(str(DATA))
     rows = {k: [run_trial(df, k, s) for s in range(trials_per_kind)] for k in KINDS}
     by_kind = {}
     for k, t in rows.items():

@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import asyncio
-import io
 from dataclasses import asdict
 from typing import Optional
 
@@ -17,6 +16,7 @@ from .a2a.router import creds_from, get_orchestrator
 from .atlassian.client import ISSUE_KEY
 from .auth.fit_verifier import FitClaims, require_fit
 from .datasets.scenarios import SCENARIOS, find_version, load_scenario_data
+from .ml.csvio import read_csv_text
 from .ml.pipeline import run_diagnostics
 from .ml.schemas import SlaThresholds
 
@@ -88,7 +88,7 @@ async def _read_csv(f: UploadFile) -> pd.DataFrame:
     if len(raw) > MAX_CSV_BYTES:
         raise HTTPException(413, f"{f.filename}: file larger than {MAX_CSV_BYTES // (1024 * 1024)} MB")
     try:
-        df = pd.read_csv(io.BytesIO(raw))
+        df = read_csv_text(raw)
     except Exception:
         raise HTTPException(400, f"{f.filename}: not a readable CSV")
     if df.empty or len(df.columns) > 200:
@@ -123,7 +123,7 @@ class CsvJson(BaseModel):
 async def csv_json_report(body: CsvJson, _: FitClaims = Depends(require_fit)):
     """Same as /diagnostics/csv but takes CSV text in JSON (used by the Forge resolver)."""
     try:
-        ref, prod = pd.read_csv(io.StringIO(body.reference)), pd.read_csv(io.StringIO(body.production))
+        ref, prod = read_csv_text(body.reference), read_csv_text(body.production)
     except Exception:
         raise HTTPException(400, "could not parse CSV")
     if ref.empty or prod.empty or len(ref.columns) > 200:
@@ -152,9 +152,9 @@ async def verify_fix(body: VerifyFixBody, _: FitClaims = Depends(require_fit)):
     from .ml.verify_fix import compare_runs
 
     try:
-        ref = pd.read_csv(io.StringIO(body.reference))
-        before = pd.read_csv(io.StringIO(body.production_before))
-        after = pd.read_csv(io.StringIO(body.production_after))
+        ref = read_csv_text(body.reference)
+        before = read_csv_text(body.production_before)
+        after = read_csv_text(body.production_after)
     except Exception:
         raise HTTPException(400, "could not parse CSV")
     if ref.empty or before.empty or after.empty or len(ref.columns) > 200:

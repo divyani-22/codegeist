@@ -81,14 +81,15 @@ def test_cli_verifies_and_rejects(tmp_path, fraud, capsys):
     # sees byte-identical inputs. Dtype quirks of an in-memory frame (e.g. "02108" strings) are out of scope here.
     ref0.to_csv(tmp_path / "ref.csv", index=False)
     prod0.to_csv(tmp_path / "prod.csv", index=False)
-    ref, prod = pd.read_csv(tmp_path / "ref.csv"), pd.read_csv(tmp_path / "prod.csv")
+    from app.ml.csvio import read_csv_path
+    ref, prod = read_csv_path(str(tmp_path / "ref.csv")), read_csv_path(str(tmp_path / "prod.csv"))
     rep = run_diagnostics(ref, prod, sc.model_name, sc.model_version, sc.sla)
     (tmp_path / "r.json").write_text(json.dumps(rep.receipt.model_dump()))
     args = ["--ref", str(tmp_path / "ref.csv"), "--prod", str(tmp_path / "prod.csv"), "--receipt", str(tmp_path / "r.json"),
             "--name", sc.model_name, "--version", sc.model_version]
     assert main(args) == 0
     assert "VERIFIED" in capsys.readouterr().out
-    bad = pd.read_csv(tmp_path / "prod.csv")
+    bad = read_csv_path(str(tmp_path / "prod.csv"))
     bad.loc[0, "y_pred"] = 1 - bad.loc[0, "y_pred"]
     bad.to_csv(tmp_path / "prod.csv", index=False)
     assert main(args) == 1

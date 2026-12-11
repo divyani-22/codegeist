@@ -13,6 +13,7 @@ from typing import Optional
 
 import pandas as pd
 
+from .csvio import read_csv_path
 from .receipt import verify_receipt
 from .schemas import SlaThresholds
 
@@ -27,7 +28,7 @@ def main(argv: Optional[list[str]] = None) -> int:
     a = ap.parse_args(argv)
     receipt = json.load(open(a.receipt, encoding="utf-8"))
     sla = SlaThresholds(**receipt.get("thresholds", {}))
-    out = verify_receipt(pd.read_csv(a.ref), pd.read_csv(a.prod), receipt, a.name, a.version, sla)
+    out = verify_receipt(read_csv_path(a.ref), read_csv_path(a.prod), receipt, a.name, a.version, sla)
     if out.valid:
         print(f"VERIFIED  receipt {receipt['receipt_sha256'][:12]}… replays to the same result")
         return 0
