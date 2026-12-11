@@ -329,3 +329,41 @@ code, .ma-mono { font-family: var(--ds-font-family-code); font-size: 0.75rem; }
 
 /* On tinted surfaces secondary text uses the stronger subtle token (subtlest drops below 4.5:1 on danger in light). */
 .ma-verdict .ma-caption, .ma-banner .ma-caption, .ma-decision__head .ma-caption, .ma-sample .ma-caption { color: var(--ds-text-subtle); }
+
+/* ---- Evidence charts ---------------------------------------------------- */
+.ma-viz { margin: 0; padding: var(--ds-space-200); display: grid; gap: var(--ds-space-150); background: var(--ds-surface-sunken); border-radius: var(--ds-radius-large); }
+.ma-viz__head { font: var(--ds-font-body); color: var(--ds-text); }
+.ma-viz__rows { display: grid; gap: var(--ds-space-100); }
+.ma-conc { display: grid; grid-template-columns: minmax(96px, 168px) 1fr 3.5rem; gap: var(--ds-space-150); align-items: center; }
+.ma-conc__label { font: var(--ds-font-body-small); color: var(--ds-text-subtle); }
+.ma-conc__track { height: 20px; border-radius: var(--ds-radius-small); background: var(--ds-background-neutral); overflow: hidden; }
+.ma-conc__seg { display: block; height: 100%; min-width: 3px; transform-origin: left; animation: ma-grow var(--ds-duration-xxlong) var(--ds-easing-out-expo) backwards; }
+.ma-conc__seg.is-focus { background: var(--ds-chart-neutral); }
+.ma-conc__seg.is-bad { background: var(--ds-chart-danger); animation-delay: 80ms; }
+.ma-conc__value { text-align: right; font-weight: var(--ds-font-weight-semibold); color: var(--ds-text); }
+.ma-conc__value.is-bad { color: var(--ds-text-danger); }
+@media (max-width: 480px) { .ma-conc { grid-template-columns: 1fr 3.5rem; } .ma-conc__label { grid-column: 1 / -1; } }
+
+.ma-rank { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.ma-rank__row { all: unset; box-sizing: border-box; width: 100%; display: grid; grid-template-columns: minmax(80px, 150px) 1fr 3.5rem; gap: var(--ds-space-150); align-items: center; padding: 4px var(--ds-space-100); border-radius: var(--ds-radius-small); cursor: pointer; transition: background-color var(--ds-duration-fast) var(--ds-easing-out-practical); }
+.ma-rank__row:hover { background: var(--ds-background-neutral-subtle-hovered); }
+.ma-rank__row[aria-pressed="true"] { background: var(--ds-background-selected); }
+.ma-rank__row:focus-visible { outline: 2px solid var(--ds-border-focused); outline-offset: 1px; }
+.ma-rank__name { font-size: var(--ds-font-size-075, 12px); color: var(--ds-text); }
+.ma-rank__track { position: relative; height: 12px; border-radius: var(--ds-radius-small); background: var(--ds-background-neutral); overflow: hidden; }
+.ma-rank__bar { position: absolute; left: 0; top: 0; bottom: 0; border-radius: inherit; transform-origin: left; animation: ma-grow var(--ds-duration-xxlong) var(--ds-easing-out-expo) backwards; }
+.ma-rank__tick { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--ds-border-bold); z-index: 1; }
+.ma-rank__value { text-align: right; font-variant-numeric: tabular-nums; color: var(--ds-text); }
+.ma-rank__axis { position: relative; height: 14px; margin: 0 3.5rem 0 calc(min(150px, 30%) + var(--ds-space-150) + var(--ds-space-100)); font: var(--ds-font-body-small); color: var(--ds-text-subtle); }
+.ma-rank__axis span { position: absolute; transform: translateX(-50%); }
+@media (max-width: 480px) { .ma-rank__axis { display: none; } }
+
+.ma-pillars { list-style: none; margin: 0 0 var(--ds-space-200); padding: 0; display: grid; gap: var(--ds-space-100); }
+.ma-pillar { display: grid; grid-template-columns: minmax(110px, 170px) 1fr 5rem; gap: var(--ds-space-150); align-items: center; }
+.ma-pillar__name { font: var(--ds-font-body-small); color: var(--ds-text); }
+.ma-pillar__track { position: relative; display: block; height: 12px; border-radius: var(--ds-radius-small); overflow: hidden; }
+.ma-pillar__lost { position: absolute; inset: 0; background: var(--ds-background-danger); }
+.ma-pillar__kept { position: absolute; left: 0; top: 0; bottom: 0; background: var(--ds-chart-success); transform-origin: left; animation: ma-grow var(--ds-duration-xxlong) var(--ds-easing-out-expo) backwards; }
+.ma-pillar__value { text-align: right; font-weight: var(--ds-font-weight-semibold); }
+@media (max-width: 480px) { .ma-pillar { grid-template-columns: 1fr 5rem; } .ma-pillar__track { grid-column: 1 / -1; grid-row: 2; } }
+@media (prefers-reduced-motion: reduce) { .ma-conc__seg, .ma-rank__bar, .ma-pillar__kept { animation: none; } .ma-rank__row { transition: none; } }

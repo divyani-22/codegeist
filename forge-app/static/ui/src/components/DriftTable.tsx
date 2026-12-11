@@ -1,12 +1,11 @@
-import { Fragment, useState } from 'react';
+import { Fragment } from 'react';
 import type { FeatureDrift } from '../../../../src/types/diagnostics';
 import { IconChevron } from './Icons';
 import { Histogram } from './Histogram';
 import { StatusLozenge } from './StatusLozenge';
 import { pctPts, pval, severityTone, statusLabel } from './format';
 
-export function DriftTable({ drift }: { drift: FeatureDrift[] }) {
-  const [open, setOpen] = useState<string | null>(drift[0] && drift[0].status !== 'healthy' ? drift[0].feature : null);
+export function DriftTable({ drift, open, setOpen }: { drift: FeatureDrift[]; open: string | null; setOpen: (f: string | null) => void }) {
   return (
     <div className="ma-table-wrap">
       <table className="ma-table">

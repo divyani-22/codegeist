@@ -5,6 +5,9 @@ import { LedgerPanel } from './LedgerPanel';
 import { AuditTimeline } from './AuditTimeline';
 import { DriftTable } from './DriftTable';
 import { SlaComplianceBar } from './SlaComplianceBar';
+import { ConcentrationChart } from './ConcentrationChart';
+import { DriftRanking } from './DriftRanking';
+import { PillarChart } from './PillarChart';
 import { SliceFailureChart } from './SliceFailureChart';
 import { healthText, pct } from './format';
 
@@ -12,6 +15,7 @@ type Tab = 'slices' | 'drift' | 'sla';
 
 export function EvidenceTabs({ report, audit, bridge }: { report: DiagnosticReport; audit: AuditEntry[]; bridge?: Bridge }) {
   const [tab, setTab] = useState<Tab>('slices');
+  const [openFeature, setOpenFeature] = useState<string | null>(report.feature_drift[0] && report.feature_drift[0].status !== 'healthy' ? report.feature_drift[0].feature : null);
   const tabs: [Tab, string][] = [['slices', 'Failing slices'], ['drift', 'Feature drift'], ['sla', 'SLA & audit log']];
   const refs = useRef<Record<string, HTMLButtonElement | null>>({});
   const ink = useRef<HTMLSpanElement>(null);
@@ -42,8 +46,18 @@ export function EvidenceTabs({ report, audit, bridge }: { report: DiagnosticRepo
         <span ref={ink} className="ma-tabs__ink" aria-hidden="true" />
       </div>
       <div key={tab} role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`} className="ma-tabpanel" tabIndex={0}>
-        {tab === 'slices' && <SliceFailureChart slices={report.slices} />}
-        {tab === 'drift' && <DriftTable drift={report.feature_drift} />}
+        {tab === 'slices' && (
+          <div className="ma-stack" style={{ gap: 16 }}>
+            {report.slices[0] && <ConcentrationChart slice={report.slices[0]} />}
+            <SliceFailureChart slices={report.slices} />
+          </div>
+        )}
+        {tab === 'drift' && (
+          <div className="ma-stack" style={{ gap: 16 }}>
+            <DriftRanking drift={report.feature_drift} selected={openFeature} onSelect={(f) => setOpenFeature(openFeature === f ? null : f)} />
+            <DriftTable drift={report.feature_drift} open={openFeature} setOpen={setOpenFeature} />
+          </div>
+        )}
         {tab === 'sla' && (
           <div className="ma-stack" style={{ gap: 20 }}>
             <section>
@@ -56,6 +70,7 @@ export function EvidenceTabs({ report, audit, bridge }: { report: DiagnosticRepo
             </section>
             <section>
               <h3 style={{ marginBottom: 8 }}>How the health score is built</h3>
+              <PillarChart pillars={report.health.pillars} />
               <div className="ma-table-wrap"><table className="ma-table">
                 <caption className="ma-sr">Health score pillars</caption>
                 <thead><tr><th scope="col">Pillar</th><th scope="col" className="num">Weight</th><th scope="col" className="num">Points</th><th scope="col" className="num">Deduction</th><th scope="col">Basis</th></tr></thead>
