@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import type { AuditEntry, DiagnosticReport } from '../../../../src/types/diagnostics';
 import type { Bridge } from '../api/forgeBridge';
 import { LedgerPanel } from './LedgerPanel';
+import { ReceiptPanel } from './ReceiptPanel';
 import { AuditTimeline } from './AuditTimeline';
 import { DriftTable } from './DriftTable';
 import { SlaComplianceBar } from './SlaComplianceBar';
@@ -89,6 +90,7 @@ export function EvidenceTabs({ report, audit, bridge }: { report: DiagnosticRepo
               <h3 style={{ marginBottom: 8 }}>Audit trail</h3>
               <AuditTimeline entries={audit} />
             </section>
+            {report.receipt && <section><ReceiptPanel receipt={report.receipt} /></section>}
             {bridge && <section><LedgerPanel bridge={bridge} /></section>}
           </div>
         )}

@@ -392,3 +392,8 @@ code, .ma-mono { font-family: var(--ds-font-family-code); font-size: 0.75rem; }
 .ma-tl__hit:focus-visible { stroke: var(--ds-border-focused); stroke-width: 2; fill: var(--ds-background-neutral-subtle-hovered); }
 @media (prefers-reduced-motion: reduce) { .ma-tl__line { animation: none; } .ma-tl__dot { transition: none; } }
 .ma-viz { min-width: 0; max-width: 100%; }
+
+.ma-receipt { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: var(--ds-space-100); margin: 0; }
+.ma-receipt > div { background: var(--ds-background-neutral-subtle); border-radius: var(--ds-radius-medium); padding: var(--ds-space-100) var(--ds-space-150); min-width: 0; }
+.ma-receipt dt { font: var(--ds-font-body-small); color: var(--ds-text-subtlest); }
+.ma-receipt dd { margin: var(--ds-space-025) 0 0; overflow-wrap: anywhere; }
