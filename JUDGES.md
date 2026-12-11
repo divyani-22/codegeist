@@ -50,6 +50,10 @@ Reproduce: `cd agent-backend && python -m benchmarks.engine_benchmark 30`.
 - The backend runs on a free tier and can cold-start; the local preview does not depend on it.
 - No demo video and no Marketplace listing exist yet.
 
+## Claims
+
+[`CLAIMS.md`](CLAIMS.md) lists every claim with how it was checked (tested, seen in preview, needs a deployed site, or planned). A test fails if a "tested" claim does not point at a real test file.
+
 ## Tests
 
 `cd agent-backend && python -m pytest -q` and `cd forge-app && npm test` (CI runs both; see `.github/workflows/ci.yml`).
