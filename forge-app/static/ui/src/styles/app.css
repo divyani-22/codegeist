@@ -95,7 +95,10 @@ code, .ma-mono { font-family: var(--ds-font-family-code); font-size: 0.75rem; }
 @media (max-width: 520px) {
   .ma-verdict { grid-template-columns: minmax(0, 1fr); }
   .ma-verdict .ma-ring { justify-self: start; }
-  .ma-facts { grid-template-columns: minmax(0, 1fr); }
+  .ma-facts { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--ds-space-050); }
+  .ma-fact { padding: var(--ds-space-075) var(--ds-space-100); }
+  .ma-fact dd { font: var(--ds-font-heading-xsmall); }
+  .ma-fact dd small { display: block; margin: 0; }
 }
 
 /* Health ring */
