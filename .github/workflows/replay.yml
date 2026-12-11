@@ -1,0 +1,40 @@
+name: Public replay (GitHub Pages)
+# Builds the real UI in replay mode (bundled recorded samples, no agent, no Jira) and publishes it as a static site.
+# One-time setup by a repo admin: Settings -> Pages -> Source: GitHub Actions.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, master]
+    paths: ["forge-app/static/ui/**", "forge-app/src/types/**", "datasets/real/**", ".github/workflows/replay.yml"]
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci
+        working-directory: forge-app/static/ui
+      - run: npm run build
+        working-directory: forge-app/static/ui
+        env:
+          VITE_REPLAY: "1"
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with: { path: forge-app/static/ui/dist }
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
