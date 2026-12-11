@@ -17,8 +17,10 @@ Tiers: **tested** (an automated test in this repo covers it), **seen-in-preview*
 | SKILL.md lists exactly the MCP tools the manifest exposes, and says no external-agent transcript exists | tested | `agent-backend/tests/test_skill_doc.py` |
 | MCP diagnostics include the precision-drop interval and incident kind | tested | `forge-app/test/mcpRouter.test.ts` |
 | An approval is refused if the Model Card thresholds changed after the analysis, and nothing is written to Jira or Confluence | tested | `agent-backend/tests/test_stale_approval.py` |
-| A fix is called verified only on the same reference data and thresholds with the SLA cleared; otherwise improved, not fixed, not comparable or inconclusive (backend and REST only, no UI yet) | tested | `agent-backend/tests/test_verify_fix.py` |
+| A fix is called verified only on the same reference data and thresholds with the SLA cleared; otherwise improved, not fixed, not comparable or inconclusive (REST endpoint plus a section in the CSV check drawer; not available in the public replay) | tested | `agent-backend/tests/test_verify_fix.py` |
 | PRIVACY.md explains every Forge scope in the manifest; SECURITY.md has a reporting path and known limits | tested | `agent-backend/tests/test_policy_docs.py` |
+| The verify-the-fix request is validated (required files, 4 MB combined cap, clamped names and thresholds) | tested | `forge-app/test/verifyFixRequest.test.ts` |
+| Every agent call in the preview is guarded, so the replay build makes none | tested | `forge-app/test/replay.test.ts` |
 | The audit ledger detects changed, removed or reordered entries; the tamper drill never mutates stored data | tested | `forge-app/test/auditLedger.test.ts` |
 | Ledger CSV export neutralises spreadsheet formulas | tested | `forge-app/test/csvExport.test.ts` |
 | The public replay build makes no agent calls and labels itself as recorded samples | tested | `forge-app/test/replay.test.ts` |
