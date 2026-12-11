@@ -84,7 +84,7 @@ export function IssuePanelView({ bridge }: { bridge: Bridge }) {
           </div>
           <div className="ma-caption" style={{ marginTop: 'var(--ds-space-025)' }}>
             {st?.modelCard?.url
-              ? <>Model Card: <ExternalLink href={st.modelCard.url}>{(st.modelCard.title ?? 'Model Card').replace(/^Model Card:\s*/i, '')}</ExternalLink></>
+              ? <>Model Card: <ExternalLink href={st.modelCard.url}>{(st.modelCard.title ?? '').replace(/^Model Card:\s*/i, '') || 'Open page'}</ExternalLink></>
               : 'ML incident forensics for this issue'}
           </div>
         </div>
