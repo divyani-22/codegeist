@@ -8,6 +8,12 @@ import { severityLabel, severityTone } from './format';
  * Severity tints the surface with Atlassian's semantic backgrounds, so it reads the same in light and dark.
  * `key` the component on report_id so the reveal plays once per new diagnosis, not on every poll.
  */
+const KIND_LABEL: Record<string, string> = {
+  data_shift_only: 'Inputs shifted, performance holds',
+  performance_regression_only: 'Performance fell, inputs stable',
+  data_and_performance: 'Inputs shifted and performance fell',
+};
+
 export function Verdict({ report, compact = false }: { report: DiagnosticReport; compact?: boolean }) {
   const healthy = report.severity === 'healthy';
   const breaches = report.sla_breaches;
@@ -23,6 +29,7 @@ export function Verdict({ report, compact = false }: { report: DiagnosticReport;
         <div className="ma-row" style={{ gap: 'var(--ds-space-075)' }}>
           <StatusLozenge tone={severityTone(report.severity)}>{severityLabel(report.severity)}</StatusLozenge>
           <span className="ma-caption num">Health {report.health.score}/100</span>
+          {KIND_LABEL[report.incident_kind] && <span className="ma-caption" data-testid="incident-kind">{KIND_LABEL[report.incident_kind]}</span>}
         </div>
         <h3 className="ma-verdict__title">
           {healthy ? 'No action needed: every Model Card threshold holds'
