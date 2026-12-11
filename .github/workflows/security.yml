@@ -1,0 +1,40 @@
+name: Security
+on:
+  push:
+  pull_request:
+  schedule:
+    - cron: "17 5 * * 1"
+permissions:
+  contents: read
+jobs:
+  codeql:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+    strategy:
+      fail-fast: false
+      matrix:
+        language: [python, javascript-typescript]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: github/codeql-action/init@v3
+        with: { languages: "${{ matrix.language }}" }
+      - uses: github/codeql-action/analyze@v3
+  dependency-audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11" }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      # Python dependencies are clean today, so this one blocks.
+      - run: pip install pip-audit && pip-audit -r agent-backend/requirements.txt
+      # The npm findings come from Forge SDK transitive dependencies and need major SDK upgrades; reported, not blocking.
+      - run: npm audit --omit=dev || true
+        working-directory: forge-app
+        continue-on-error: true
+      - run: npm audit --omit=dev || true
+        working-directory: forge-app/static/ui
+        continue-on-error: true
