@@ -9,7 +9,7 @@ ModelAudit is an assignable Rovo agent plus Jira surfaces for ML incidents. A de
 | Technological Implementation | `agent-backend/app/ml/` (PSI, KS, Wasserstein, Chi², JS, slice miner, 5-pillar health, per-day timeline); `agent-backend/app/a2a/` (A2A 1.0 JSON-RPC, FIT JWT verification); `forge-app/manifest.yml` (`rovo:agentConnector`, `rovo:agent`, `rovo:skill`, `rovo:mcp`, `jira:issuePanel`, `jira:projectPage`, `jira:dashboardGadget`); `forge-app/src/services/auditLedgerCore.ts` (hash chain, tamper drill) |
 | Design | `PRODUCT.md`, `DESIGN.md`; Atlassian Design System tokens in `forge-app/static/ui/src/styles/`; verdict card, lifecycle stepper, evidence tabs, light and dark theme, keyboard operable |
 | Potential Impact | Assign a bug and get the failing cohort, the SLA breaches and three remediation options; Jira subtasks, a label and a Model Card changelog row are written only after approval |
-| Innovation | Failing-cohort mining with an error-concentration score, a transparent health score, a per-day timeline with onset detection, a verifiable audit ledger with a tamper drill |
+| Innovation | Failing-cohort mining with an error-concentration score, a transparent health score, a per-day timeline with onset detection, a verifiable audit ledger with a tamper drill, evidence receipts that replay to the same result, and a confidence interval that refuses to give a verdict on too little data |
 | Presentation | This page, `README.md`, `SUBMISSION.md`, the benchmark below |
 
 ## Five-minute path (local preview, no Jira site needed)
@@ -21,8 +21,12 @@ cd forge-app/static/ui && npm ci && npm run dev      # http://localhost:5173
 1. Click **Run diagnostics**. The preview runs the bundled scenario reports, labelled as a local preview.
 2. Read the verdict card: health, root cause, precision drop, SLA checks.
 3. Open the tabs **Failing slices**, **Over time**, **Feature drift**, **SLA & audit log**.
-4. In **SLA & audit log**, press **Run tamper drill**. It edits one entry on an in-memory copy and shows the verifier catching it. Stored data is not changed.
-5. Switch theme with `?theme=dark`.
+4. In **SLA & audit log**, press **Run tamper drill**. It edits one entry on an in-memory copy and shows the verifier catching it. Stored data is not changed. **Export CSV** downloads the ledger (cells that a spreadsheet would run as formulas are neutralised).
+5. The same tab shows the **Evidence receipt**: SHA-256 fingerprints of the inputs, thresholds and results. Outside the UI, `cd agent-backend && python -m app.ml.verify --help` replays an analysis from CSV files and says VERIFIED or NOT VERIFIED.
+6. The verdict card shows a 95% bootstrap interval for the precision drop. On the healthy scenario it says the drop "could be sampling noise"; with too few predicted positives it says there is not enough data instead of giving a verdict.
+7. Switch theme with `?theme=dark`.
+
+A static **public replay** of the UI (recorded sample results, no Jira, no agent) is built by `.github/workflows/replay.yml`. It goes live only after a repo admin enables GitHub Pages with the source set to GitHub Actions; until then, use the local preview above.
 
 Running inside Jira needs a deployed app and a Confluence Model Card; see `README.md` and `scripts/setup.ps1`.
 
