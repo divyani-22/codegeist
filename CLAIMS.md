@@ -1,0 +1,24 @@
+# Claims and how each was checked
+
+Tiers: **tested** (an automated test in this repo covers it), **seen-in-preview** (observed in the browser preview, not automated), **needs-deployed-site** (only a real Jira/Confluence site can confirm it; not verified), **planned** (not built).
+
+| Claim | Tier | Evidence |
+|---|---|---|
+| Drift statistics (PSI, KS, Chi², Wasserstein, JS) are computed deterministically | tested | `agent-backend/tests/test_drift_engine.py` |
+| The slice miner isolates the failing cohort and ranks it by error concentration | tested | `agent-backend/tests/test_slice_miner.py` |
+| Per-day timeline with onset detection, and no plot when data is too sparse | tested | `agent-backend/tests/test_timeline.py` |
+| The engine flags planted faults and stays quiet on healthy controls (synthetic, self-generated) | tested | `agent-backend/tests/test_benchmark.py` |
+| Evidence receipts replay to the same result and reject edited data, thresholds or receipts | tested | `agent-backend/tests/test_receipt.py` |
+| The precision-drop interval confirms real drops and refuses a verdict on too little data | tested | `agent-backend/tests/test_uncertainty.py` |
+| Incidents are labelled data shift, performance regression, both or neither | tested | `agent-backend/tests/test_incident_kind.py` |
+| The TypeScript report types match the Python schemas | tested | `agent-backend/tests/test_schema_parity.py` |
+| The audit ledger detects changed, removed or reordered entries; the tamper drill never mutates stored data | tested | `forge-app/test/auditLedger.test.ts` |
+| Ledger CSV export neutralises spreadsheet formulas | tested | `forge-app/test/csvExport.test.ts` |
+| The public replay build makes no agent calls and labels itself as recorded samples | tested | `forge-app/test/replay.test.ts` |
+| The agent verifies Forge Invocation Tokens and rejects bad ones | tested | `agent-backend/tests/test_fit_verifier.py` |
+| The A2A task lifecycle runs working, input-required, completed | tested | `agent-backend/tests/test_a2a_lifecycle.py` |
+| The UI renders the verdict, evidence tabs, tamper drill and receipt in light and dark | seen-in-preview | `forge-app/static/ui/src/components/Verdict.tsx` |
+| The ledger CSV download works inside the Jira iframe | needs-deployed-site | `forge-app/static/ui/src/components/LedgerPanel.tsx` |
+| The assignable agent, MCP tools and panels work on a real Jira site | needs-deployed-site | `forge-app/manifest.yml` |
+| A hosted public replay | planned | `.github/workflows/replay.yml` |
+| A demo video and a Marketplace listing | planned | `SUBMISSION.md` |
