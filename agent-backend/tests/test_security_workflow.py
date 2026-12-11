@@ -30,3 +30,9 @@ def test_python_audit_blocks_but_npm_audit_is_report_only():
     npm = [s for s in jobs["dependency-audit"]["steps"] if "npm audit" in str(s.get("run", ""))]
     assert py and not any(s.get("continue-on-error") for s in py)
     assert npm and all(s.get("continue-on-error") for s in npm)
+
+
+def test_ci_runs_the_a11y_scan():
+    from pathlib import Path
+    ci = (Path(__file__).resolve().parents[2] / ".github/workflows/ci.yml").read_text()
+    assert "npm run a11y" in ci and "playwright install" in ci

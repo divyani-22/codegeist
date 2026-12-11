@@ -25,3 +25,7 @@ jobs:
         working-directory: forge-app/static/ui
       - run: npm run build
         working-directory: forge-app/static/ui
+      - run: npx playwright install --with-deps chromium
+        working-directory: forge-app/static/ui
+      - run: npm run a11y
+        working-directory: forge-app/static/ui

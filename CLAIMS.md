@@ -29,7 +29,7 @@ Tiers: **tested** (an automated test in this repo covers it), **seen-in-preview*
 | The agent verifies Forge Invocation Tokens and rejects bad ones | tested | `agent-backend/tests/test_fit_verifier.py` |
 | The A2A task lifecycle runs working, input-required, completed | tested | `agent-backend/tests/test_a2a_lifecycle.py` |
 | The UI renders the verdict, evidence tabs, tamper drill and receipt in light and dark | seen-in-preview | `forge-app/static/ui/src/components/Verdict.tsx` |
-| An axe-core scan (WCAG 2.x A/AA, best-practice) of the issue panel tabs, project page and CSV drawer in light and dark found no component-level violations after fixes; remaining findings are the dev-only preview bar and page-level landmarks supplied by the Jira host. Run by hand, not in CI | seen-in-preview | `forge-app/static/ui/src/components/Overlay.tsx` |
+| An axe-core scan (WCAG 2.x A/AA, best-practice) of the issue panel (every tab), project page and gadget, light and dark, in the replay build reports no violations except page-level landmark rules the Jira host supplies; a planted violation makes it fail. Script: `npm run a11y` in `forge-app/static/ui`; the CI step is not yet observed running on GitHub, and the CSV drawer is not covered by the script | seen-in-preview | `forge-app/static/ui/scripts/a11y.mjs` |
 | The ledger CSV download works inside the Jira iframe | needs-deployed-site | `forge-app/static/ui/src/components/LedgerPanel.tsx` |
 | The assignable agent, MCP tools and panels work on a real Jira site | needs-deployed-site | `forge-app/manifest.yml` |
 | A hosted public replay | planned | `.github/workflows/replay.yml` |
