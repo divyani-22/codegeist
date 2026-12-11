@@ -11,6 +11,8 @@ Tiers: **tested** (an automated test in this repo covers it), **seen-in-preview*
 | On real credit-card rows, planted nulls and shifts are flagged and named, and random real splits do not raise alarms (faults are still planted by us) | tested | `agent-backend/tests/test_real_benchmark.py` |
 | The CI gate exits 0 to ship, 1 to block, 2 on unreadable input, and writes a JSON result, Markdown summary and a receipt that the verify CLI accepts (the example workflow in `docs/` has not been run) | tested | `agent-backend/tests/test_gate.py` |
 | CSV loading keeps the category "NA" instead of reading it as missing | tested | `agent-backend/tests/test_csvio.py` |
+| The ship-gate decision ships only a healthy report with an intact ledger, blocks when no diagnosis exists, and fails closed with no internal error text; the manifest wires it to its handler | tested | `forge-app/test/shipGate.test.ts` |
+| The ship-gate web trigger answers on a real Jira site | needs-deployed-site | `forge-app/manifest.yml` |
 | The detector self-test endpoint runs the real engine on planted faults and is shipped in the Docker image | tested | `agent-backend/tests/test_selftest.py` |
 | The replay's recorded self-test equals the committed benchmark result | tested | `forge-app/test/selftestFixture.test.ts` |
 | Evidence receipts replay to the same result and reject edited data, thresholds or receipts | tested | `agent-backend/tests/test_receipt.py` |

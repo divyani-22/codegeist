@@ -79,6 +79,12 @@ modules:
       edit:
         resource: modelaudit-ui
 
+  # CI gate: GET <trigger-url>?issue=MI-3 answers 200 ship / 409 block. The generated trigger URL is the credential:
+  # create it with `forge webtrigger create`, keep it in your CI secrets, never commit it.
+  webtrigger:
+    - key: modelaudit-ship-gate
+      function: ship-gate
+
   # ---- Forge MCP: three read-only actions exposed as MCP tools and as a Rovo skill's tools -----------------
   action:
     - key: get-model-diagnostics
@@ -162,6 +168,8 @@ modules:
       handler: mcpActions.getModelCardSla
     - key: mcp-ledger
       handler: mcpActions.verifyAuditLedger
+    - key: ship-gate
+      handler: gateTrigger.gate
 
 resources:
   - key: modelaudit-ui
