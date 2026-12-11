@@ -183,6 +183,10 @@ cd forge-app; forge lint                                       # needs `forge lo
 
 Replay an evidence receipt against CSV files: `cd agent-backend; python -m app.ml.verify --help`. What each claim rests on is in [`CLAIMS.md`](CLAIMS.md).
 
+## Release gate for CI
+
+`python -m app.ml.gate --ref reference.csv --prod candidate.csv --name MyModel --version v2` runs the same engine against Model Card limits and exits 0 (ship), 1 (block) or 2 (inputs could not be analysed, never a silent pass). It can write a JSON result, a Markdown summary for the GitHub Actions job page, and an evidence receipt that `python -m app.ml.verify` replays. See `docs/ci-gate.example.yml`. This runs offline from a clone; it is not packaged or published anywhere.
+
 ## Troubleshooting
 
 | Symptom | Check |
