@@ -3,6 +3,7 @@ import type { LedgerViewResult, TamperDrillView } from '../../../../src/types/di
 import type { Bridge } from '../api/forgeBridge';
 import { IconCheck, IconRefresh } from './Icons';
 import { utcTime } from './format';
+import { ledgerCsv } from '../../../../src/services/csvExport';
 import { StatusLozenge } from './StatusLozenge';
 
 export const shortHash = (h: string) => (h.length > 12 ? `${h.slice(0, 4)}...${h.slice(-4)}` : h);
@@ -25,6 +26,15 @@ export function LedgerPanel({ bridge }: { bridge: Bridge }) {
     setBusy(false);
   }, [bridge]);
   useEffect(() => { void load(); }, [load]);
+  const exportCsv = () => {
+    if (!data) return;
+    const url = URL.createObjectURL(new Blob([ledgerCsv(data.entries)], { type: 'text/csv;charset=utf-8' }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `modelaudit-ledger-${data.entries[0]?.issueKey ?? 'issue'}.csv`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
   const runDrill = async () => {
     setDrilling(true);
     try { setErr(null); setDrill(await bridge.call<TamperDrillView>('ledger.drill')); }
@@ -53,6 +63,7 @@ export function LedgerPanel({ bridge }: { bridge: Bridge }) {
               title="Edits one entry on an in-memory copy and re-verifies it. Stored data is never changed.">
               {drilling ? <span className="ma-spinner" /> : null}Run tamper drill
             </button>
+            <button className="ma-btn ma-btn--sm" onClick={exportCsv} title="Downloads the entries shown below as CSV (formula-safe).">Export CSV</button>
             {drill?.ran && (
               <span className="ma-caption" role="status">
                 {drill.detected
