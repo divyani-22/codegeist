@@ -4,12 +4,15 @@ import type {
   AuditEntry, BlastRadiusView, DiagnosticReport, IntegrationStatus, LedgerViewResult, TamperDrillView, IssueState, MonitoredModel, ProjectOverview, RemediationId, SeedResult,
 } from '../../../../src/types/diagnostics';
 
+import { IS_REPLAY, shouldCallAgent } from './replay';
+
 const AGENT = (import.meta.env.VITE_AGENT_URL as string | undefined) ?? 'http://localhost:8000';
 const reports = fixtures as unknown as Record<string, DiagnosticReport>;
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 async function liveReport(id: string): Promise<DiagnosticReport> {
   try {
+    if (!shouldCallAgent(IS_REPLAY)) return reports[id];
     const r = await fetch(`${AGENT}/api/diagnostics/scenario/${id}`, { method: 'POST', signal: AbortSignal.timeout(1500) });
     if (r.ok) return (await r.json()) as DiagnosticReport;
   } catch {
@@ -169,6 +172,7 @@ export async function previewInvoke<T>(name: string, payload: Record<string, unk
     case 'project.scenarioReport':
       return (await liveReport(String(payload.id))) as T;
     case 'project.csvReport': {
+      if (!shouldCallAgent(IS_REPLAY)) throw new Error('CSV analysis is not available in the public replay. Run ModelAudit locally or install it in Jira (see README).');
       try {
         const r = await fetch(`${AGENT}/api/diagnostics/csv-json`, {
           method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload), signal: AbortSignal.timeout(20000),

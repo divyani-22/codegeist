@@ -1,3 +1,4 @@
+import { IS_REPLAY, previewBarText } from './api/replay';
 import { Component, StrictMode, useEffect, useState, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import './styles/ads-tokens.css';
@@ -44,7 +45,7 @@ function App() {
     <>
       {bridge.context.mode === 'preview' && (
         <div className="ma-preview-bar">
-          <span>Local preview (data from {`${import.meta.env.VITE_AGENT_URL ?? 'the local agent or bundled fixtures'}`}).</span>
+          <span>{previewBarText(IS_REPLAY, import.meta.env.VITE_AGENT_URL as string | undefined)}</span>
           <span>View: <a href={link({ view: 'panel' })}>issue panel</a> · <a href={link({ view: 'project' })}>project page</a> · <a href={link({ view: 'gadget' })}>dashboard gadget</a></span>
           <span>Theme: <a href={link({ theme: 'light' })}>light</a> · <a href={link({ theme: 'dark' })}>dark</a></span>
         </div>
