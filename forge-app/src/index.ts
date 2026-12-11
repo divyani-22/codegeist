@@ -3,7 +3,7 @@ import { kvs } from '@forge/kvs';
 import { backend, BackendError, type ModelCardPayload } from './services/backendClient';
 import { getIssue, findOpenIssuesForModel, listProjectIssueKeys } from './services/jiraService';
 import { matchCard, searchModelCards, type ModelCardPage } from './services/confluenceService';
-import { ledgerView, recordFromState } from './services/auditLedgerService';
+import { ledgerDrill, ledgerView, recordFromState } from './services/auditLedgerService';
 import { getOrganizationalBlastRadius, twgConnectivity } from './services/teamworkGraphService';
 import { getSeedRecord, seedDemoWorkspace } from './services/seederService';
 import type {
@@ -82,6 +82,8 @@ resolver.define('panel.decide', async (req): Promise<IssueState> => {
 });
 
 resolver.define('ledger.view', async (req) => ledgerView(need(ctx(req).issueKey, 'Issue')));
+/** Read-only: tampers with an in-memory copy of the chain to show the verifier catches it. */
+resolver.define('ledger.drill', async (req) => ledgerDrill(need(ctx(req).issueKey, 'Issue')));
 
 resolver.define('twg.blastRadius', async (req) => {
   const { issueKey } = ctx(req);

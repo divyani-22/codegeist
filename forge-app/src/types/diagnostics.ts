@@ -252,6 +252,15 @@ export interface ChainVerificationView {
   reason?: string;
 }
 
+export interface TamperDrillView {
+  ran: boolean;
+  tamperedIndex?: number;
+  detected: boolean;
+  brokenAt?: number;
+  reason?: string;
+  originalValid: boolean;
+}
+
 export interface LedgerViewResult {
   entries: LedgerEntryView[];
   verification: ChainVerificationView;

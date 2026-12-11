@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { GENESIS_HASH, buildEntry, computeEntryHash, shortHash, verifyEntries } from '../src/services/auditLedgerCore.ts';
+import { GENESIS_HASH, buildEntry, computeEntryHash, shortHash, tamperDrill, verifyEntries } from '../src/services/auditLedgerCore.ts';
 import type { LedgerEntry } from '../src/services/auditLedgerCore.ts';
 
 function chainOf(n: number): LedgerEntry[] {
@@ -57,4 +57,27 @@ test('removing or reordering entries is detected', () => {
 
 test('shortHash shows first and last four characters', () => {
   assert.equal(shortHash('a94f' + '0'.repeat(56) + '3c12'), 'a94f...3c12');
+});
+
+test('tamper drill detects an in-memory edit at the edited entry and leaves the original chain untouched', () => {
+  const c = chainOf(5);
+  const before = JSON.stringify(c);
+  const r = tamperDrill(c, 2);
+  assert.equal(r.ran, true);
+  assert.equal(r.detected, true);
+  assert.equal(r.brokenAt, 2);
+  assert.equal(r.originalValid, true);
+  assert.equal(JSON.stringify(c), before, 'drill must not mutate the stored chain');
+});
+
+test('tamper drill on an empty chain does nothing and reports it', () => {
+  const r = tamperDrill([]);
+  assert.equal(r.ran, false);
+  assert.equal(r.detected, false);
+});
+
+test('tamper drill reports a pre-existing break as originalValid=false', () => {
+  const c = chainOf(4);
+  c[1] = { ...c[1], actor: 'someone else' };
+  assert.equal(tamperDrill(c, 3).originalValid, false);
 });
