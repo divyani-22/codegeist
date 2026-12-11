@@ -22,6 +22,7 @@ Tiers: **tested** (an automated test in this repo covers it), **seen-in-preview*
 | The verify-the-fix request is validated (required files, 4 MB combined cap, clamped names and thresholds) | tested | `forge-app/test/verifyFixRequest.test.ts` |
 | Every agent call in the preview is guarded, so the replay build makes none | tested | `forge-app/test/replay.test.ts` |
 | A security workflow runs CodeQL and dependency audits (workflow structure only; not yet observed running on GitHub) | tested | `agent-backend/tests/test_security_workflow.py` |
+| The health score equals the sum of its five listed pillars, including on extreme inputs | tested | `agent-backend/tests/test_health_breakdown.py` |
 | The audit ledger detects changed, removed or reordered entries; the tamper drill never mutates stored data | tested | `forge-app/test/auditLedger.test.ts` |
 | Ledger CSV export neutralises spreadsheet formulas | tested | `forge-app/test/csvExport.test.ts` |
 | The public replay build makes no agent calls and labels itself as recorded samples | tested | `forge-app/test/replay.test.ts` |
