@@ -1,7 +1,7 @@
 /** Local preview data layer (never bundled into behaviour inside Jira: only reached when getContext() fails). */
 import fixtures from './fixtures/reports.json';
 import type {
-  AuditEntry, BlastRadiusView, DiagnosticReport, IntegrationStatus, LedgerViewResult, IssueState, MonitoredModel, ProjectOverview, RemediationId, SeedResult,
+  AuditEntry, BlastRadiusView, DiagnosticReport, IntegrationStatus, LedgerViewResult, TamperDrillView, IssueState, MonitoredModel, ProjectOverview, RemediationId, SeedResult,
 } from '../../../../src/types/diagnostics';
 
 const AGENT = (import.meta.env.VITE_AGENT_URL as string | undefined) ?? 'http://localhost:8000';
@@ -134,6 +134,15 @@ export async function previewInvoke<T>(name: string, payload: Record<string, unk
     }
     case 'ledger.view':
       return (await previewLedger(new URLSearchParams(location.search).get('issue') ?? key)) as T;
+    case 'ledger.drill': {
+      // Same idea as the server drill: edit one entry on an in-memory copy and re-hash it; the stored hash no longer matches.
+      const led = await previewLedger(new URLSearchParams(location.search).get('issue') ?? key);
+      if (!led.entries.length) return { ran: false, detected: false, originalValid: true } as TamperDrillView as T;
+      const at = Math.floor(led.entries.length / 2);
+      const e = led.entries[at];
+      const rehash = await sha([e.index, e.timestamp, e.issueKey, `${e.actor} (edited)`, e.eventType, e.payloadHash, e.prevHash].join('|'));
+      return { ran: true, tamperedIndex: at, detected: rehash !== e.entryHash, brokenAt: at, reason: 'entry content does not match its hash', originalValid: true } as TamperDrillView as T;
+    }
     case 'twg.blastRadius':
       return {
         source: 'jira-fallback', owningTeams: payload.owner ? [{ name: String(payload.owner), memberCount: null }] : [],
