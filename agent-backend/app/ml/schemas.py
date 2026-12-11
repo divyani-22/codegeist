@@ -104,6 +104,7 @@ class TimelinePoint(BaseModel):
     n: int
     precision: Optional[float] = None
     recall: Optional[float] = None
+    predicted_positives: int = 0
     error_rate: float
     cohort_traffic_pct: Optional[float] = Field(default=None, description="Top failing cohort's share of this bucket's traffic (0-100)")
     cohort_error_rate: Optional[float] = None

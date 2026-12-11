@@ -17,7 +17,7 @@ type Tab = 'slices' | 'time' | 'drift' | 'sla';
 export function EvidenceTabs({ report, audit, bridge }: { report: DiagnosticReport; audit: AuditEntry[]; bridge?: Bridge }) {
   const [tab, setTab] = useState<Tab>('slices');
   const [openFeature, setOpenFeature] = useState<string | null>(report.feature_drift[0] && report.feature_drift[0].status !== 'healthy' ? report.feature_drift[0].feature : null);
-  const tabs: [Tab, string][] = [['slices', 'Failing slices'], ...(report.timeline ? ([['time', 'Over time']] as [Tab, string][]) : []), ['drift', 'Feature drift'], ['sla', 'SLA & audit log']];
+  const tabs: [Tab, string][] = [['slices', 'Failing slices'], ...(report.timeline && report.timeline.points.filter((p) => p.precision !== null).length >= 2 ? ([['time', 'Over time']] as [Tab, string][]) : []), ['drift', 'Feature drift'], ['sla', 'SLA & audit log']];
   const refs = useRef<Record<string, HTMLButtonElement | null>>({});
   const ink = useRef<HTMLSpanElement>(null);
   // Sliding indicator: measured from the selected tab, animated with transform only (composited).

@@ -125,7 +125,7 @@ The order matters: the Forge app ID is needed by the backend, and the backend UR
 2. Open **`[ML-ALERT] FraudShield v2.4 precision dropped 9.2% post-release`** and **assign it to ModelAudit** (or press *Run diagnostics* in the ModelAudit issue panel).
 3. Within seconds the task is `INPUT REQUIRED`: health 60/100, root cause **Android 14 · zip_code null** (14.2% of traffic, explains 90% of excess errors), three SLA breaches against the Model Card, three options.
 4. Reply `Proceed with Option B` in the conversation, or press **Patch & retrain** in the panel. Two subtasks, a label and an attachment appear on the issue, and a new row appears in the Model Card's *ModelAudit changelog* table.
-5. Try `[ML-CHECK] CreditRank` (healthy: no false alarm) and `[ML-DRIFT] ChurnGuard` (moderate APAC covariate shift). **Upload CSV Check** on the project page runs the same engine on your own `reference.csv` / `production.csv` (`y_true`, `y_pred`, optional `y_score`).
+5. Try `[ML-CHECK] CreditRank` (healthy: no false alarm) and `[ML-DRIFT] ChurnGuard` (moderate APAC covariate shift). **Upload CSV Check** on the project page runs the same engine on your own `reference.csv` / `production.csv` (`y_true`, `y_pred`, optional `y_score`). Add a `timestamp` (or `event_time`) column to `production.csv` (ISO 8601, UTC) to get an **Over time** tab: precision per day (or per hour when the data spans under 3 days), plus when the degradation began. The tab only appears when there are enough predicted positives per bucket to chart precision reliably (10+); the public fraud sample is too sparse per hour, so it has no timeline. The built-in demo scenarios are synthetic and carry a defect that starts on its release day.
 
 ## Two agents, two roles
 

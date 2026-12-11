@@ -79,3 +79,14 @@ def test_demo_scenarios_have_a_real_onset():
     post = [p.cohort_traffic_pct for p in fs.points[7:]]
     assert max(pre) < 2 and min(post) > 5   # the failing cohort only exists after the release
     assert fs.cohort == "os_version = Android 14 & zip_code = NULL"
+
+
+def test_precision_needs_enough_predicted_positives():
+    # ~3 predicted positives per hour (like the real fraud data): precision must not be plotted
+    rng = np.random.default_rng(9)
+    n = 3000
+    ts = pd.Timestamp("2026-03-01", tz="UTC") + pd.to_timedelta(rng.integers(0, 86400, n), unit="s")
+    pred = (rng.random(n) < 0.002).astype(int)
+    prod = pd.DataFrame({"y_true": pred, "y_pred": pred, "timestamp": ts.astype(str)})
+    tl = build_timeline(prod, 0.001, 0.9, 0.8, None)
+    assert all(p.precision is None for p in tl.points)

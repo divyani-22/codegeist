@@ -14,6 +14,7 @@ from .schemas import SliceFailure, Timeline, TimelinePoint
 
 TIME_COLUMNS = ("timestamp", "event_time")
 MIN_BUCKET_N = 30          # below this, precision/error rates are too noisy to plot
+MIN_PRED_POS = 10          # precision from fewer predicted positives than this is not plotted
 MAX_BUCKETS = 60
 ONSET_SIGMAS = 3.0
 
@@ -72,6 +73,7 @@ def build_timeline(
         fn = int(((yt == 1) & (yp == 0)).sum())
         err = float((yt != yp).mean())
         low = n < MIN_BUCKET_N
+        pp = tp + fp
         c_share = c_err = None
         if cohort is not None:
             cm = cohort.loc[g.index]
@@ -80,8 +82,9 @@ def build_timeline(
                 c_err = round(float((yt[cm.to_numpy()] != yp[cm.to_numpy()]).mean()), 4)
         points.append(TimelinePoint(
             bucket=b.isoformat(), label=label, n=n,
-            precision=None if low or (tp + fp) == 0 else round(tp / (tp + fp), 4),
-            recall=None if low or (tp + fn) == 0 else round(tp / (tp + fn), 4),
+            precision=None if low or pp < MIN_PRED_POS else round(tp / pp, 4),
+            predicted_positives=pp,
+            recall=None if low or (tp + fn) < MIN_PRED_POS else round(tp / (tp + fn), 4),
             error_rate=round(err, 4), cohort_traffic_pct=c_share, cohort_error_rate=c_err, low_n=low,
         ))
         se = math.sqrt(max(base * (1 - base), 1e-9) / n)

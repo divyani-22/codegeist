@@ -101,6 +101,7 @@ export interface TimelinePoint {
   n: number;
   precision: number | null;
   recall: number | null;
+  predicted_positives: number;
   error_rate: number;
   /** Top failing cohort's share of this bucket's traffic (0-100) */
   cohort_traffic_pct: number | null;
