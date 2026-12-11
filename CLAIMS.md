@@ -8,6 +8,7 @@ Tiers: **tested** (an automated test in this repo covers it), **seen-in-preview*
 | The slice miner isolates the failing cohort and ranks it by error concentration | tested | `agent-backend/tests/test_slice_miner.py` |
 | Per-day timeline with onset detection, and no plot when data is too sparse | tested | `agent-backend/tests/test_timeline.py` |
 | The engine flags planted faults and stays quiet on healthy controls (synthetic, self-generated) | tested | `agent-backend/tests/test_benchmark.py` |
+| On real credit-card rows, planted nulls and shifts are flagged and named, and random real splits do not raise alarms (faults are still planted by us) | tested | `agent-backend/tests/test_real_benchmark.py` |
 | The detector self-test endpoint runs the real engine on planted faults and is shipped in the Docker image | tested | `agent-backend/tests/test_selftest.py` |
 | The replay's recorded self-test equals the committed benchmark result | tested | `forge-app/test/selftestFixture.test.ts` |
 | Evidence receipts replay to the same result and reject edited data, thresholds or receipts | tested | `agent-backend/tests/test_receipt.py` |

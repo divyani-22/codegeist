@@ -70,6 +70,13 @@ def run_diagnostics(
     ]
     breaches = sum(not c.passed for c in checks)
     severity = "critical" if (breaches >= 2 or health.score < 50) else "warning" if (breaches or health.score < 80) else "healthy"
+    confidence = precision_drop_confidence(ref, prod)
+    # A health score below 80 with no SLA breach, no drift and no failing cohort, on too few predicted positives to
+    # support any precision verdict, is sampling noise on a rare-positive model, not an incident.
+    noise_only = (breaches == 0 and confidence.verdict == "insufficient_data" and not slices
+                  and all(d.status == "healthy" for d in drift))
+    if noise_only and severity != "healthy":
+        severity = "healthy"
 
     drop = (ref_m.precision - prod_m.precision) / ref_m.precision * 100 if ref_m.precision else 0.0
     if slices:
@@ -88,13 +95,13 @@ def run_diagnostics(
 
     if severity == "healthy":
         headline = (f"{model_name} {model_version} is healthy: health {health.score}/100, precision {prod_m.precision:.3f}, "
-                    f"all {len(checks)} SLA checks passed.")
+                    f"all {len(checks)} SLA checks passed."
+                    + (" Performance moved, but there are too few predicted positives to tell it from noise." if noise_only else ""))
     else:
         headline = (f"{model_name} {model_version}: health {health.score}/100, precision {ref_m.precision:.3f} → {prod_m.precision:.3f} "
                     f"({drop:.1f}% relative drop), {breaches} SLA breach{'es' if breaches != 1 else ''}. Root cause: {cause}.")
 
     timeline = build_timeline(prod, ref_m.error_rate, ref_m.precision, sla.min_precision, slices[0] if slices else None, TARGET, PRED)
-    confidence = precision_drop_confidence(ref, prod)
     drifted = any(d.status != "healthy" for d in drift)
     perf_bad = not checks[0].passed  # the Precision SLA check
     incident_kind = ("data_and_performance" if drifted and perf_bad else "data_shift_only" if drifted

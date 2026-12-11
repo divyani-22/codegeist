@@ -42,6 +42,18 @@ The engine benchmark (`agent-backend/benchmarks/engine_benchmark.py`, results in
 
 Reproduce: `cd agent-backend && python -m benchmarks.engine_benchmark 30`.
 
+A second benchmark (`agent-backend/benchmarks/real_benchmark.py`, results in `real_results.json`) uses **real rows** from the public ULB credit-card data. Reference and production are random halves of the real reference window, so a control is a genuine split of real traffic; faults (50% of one cohort's `V14` nulled, or `V4` shifted 1.5 sd in one cohort) are still planted by us. 20 trials per kind, seeds 0 to 19.
+
+| Measure (real rows, planted faults) | Result |
+|---|---|
+| Faults flagged | <!--claim:real_faults_detected-->40/40<!--/claim--> |
+| Faults localized to the planted feature | <!--claim:real_faults_localized-->40/40<!--/claim--> |
+| False alarms on random real splits | <!--claim:real_false_alarms-->0/20<!--/claim--> |
+
+Writing this benchmark exposed a real bug: on a rare-positive dataset, a random split of healthy data was flagged "warning" in 8 of 20 trials, because a handful of predicted positives moved F1 and the health score fell below 80. The engine now treats a health-score-only dip as healthy when there is no SLA breach, no drift, no failing cohort and too few predicted positives for a precision verdict, and says so in the headline. The synthetic benchmark is unchanged (180/180, 179/180, 1/30). The planted faults here do not change predictions, so this measures data-quality detection, not precision-loss detection.
+
+Reproduce: `cd agent-backend && python -m benchmarks.real_benchmark 20`.
+
 ## Honest limits
 
 - The benchmark is synthetic and self-generated. Mild faults are included, but real-world drift is messier.
