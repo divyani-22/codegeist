@@ -98,6 +98,29 @@ class RemediationOption(BaseModel):
     label: Optional[str] = None
 
 
+class TimelinePoint(BaseModel):
+    bucket: str = Field(description="ISO start of the day/hour bucket (UTC)")
+    label: str
+    n: int
+    precision: Optional[float] = None
+    recall: Optional[float] = None
+    error_rate: float
+    cohort_traffic_pct: Optional[float] = Field(default=None, description="Top failing cohort's share of this bucket's traffic (0-100)")
+    cohort_error_rate: Optional[float] = None
+    low_n: bool = Field(description="Too few rows for a reliable rate; the chart leaves a gap")
+
+
+class Timeline(BaseModel):
+    granularity: Literal["day", "hour"]
+    time_column: str
+    points: list[TimelinePoint]
+    reference_precision: float
+    reference_error_rate: float
+    min_precision: float
+    cohort: Optional[str] = None
+    onset: Optional[str] = Field(default=None, description="First bucket of a sustained error-rate increase (3 sigma, 2 buckets in a row)")
+
+
 class DiagnosticReport(BaseModel):
     report_id: str
     scenario_id: Optional[str] = None
@@ -122,3 +145,4 @@ class DiagnosticReport(BaseModel):
     headline: str
     options: list[RemediationOption]
     markdown: str = ""
+    timeline: Optional[Timeline] = None

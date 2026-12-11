@@ -6,7 +6,7 @@ from app.ml import schemas
 
 TS = Path(__file__).resolve().parents[2] / "forge-app/src/types/diagnostics.ts"
 MODELS = ["SlaThresholds", "PerformanceMetrics", "FeatureDrift", "SliceFailure", "PillarScore",
-          "HealthBreakdown", "SlaCheck", "RemediationOption", "DiagnosticReport"]
+          "HealthBreakdown", "SlaCheck", "RemediationOption", "TimelinePoint", "Timeline", "DiagnosticReport"]
 
 
 def ts_fields(name: str) -> dict[str, str]:

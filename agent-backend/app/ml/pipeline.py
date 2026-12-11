@@ -12,6 +12,7 @@ from .health_scorer import score_health
 from .report_formatter import build_options, render_markdown, short_cause
 from .schemas import DiagnosticReport, SlaCheck, SlaThresholds
 from .slice_miner import mine_slices
+from .timeline import TIME_COLUMNS, build_timeline
 
 TARGET, PRED, SCORE = "y_true", "y_pred", "y_score"
 
@@ -30,7 +31,7 @@ def run_diagnostics(
     for col in (TARGET, PRED):
         if col not in ref or col not in prod:
             raise ValueError(f"both datasets need a '{col}' column (0/1)")
-    reserved = {TARGET, PRED, SCORE}
+    reserved = {TARGET, PRED, SCORE, *TIME_COLUMNS}
     features = features or [c for c in ref.columns if c in prod.columns and c not in reserved]
     if not features:
         raise ValueError("no shared feature columns between reference and production")
@@ -91,6 +92,7 @@ def run_diagnostics(
         headline = (f"{model_name} {model_version}: health {health.score}/100, precision {ref_m.precision:.3f} → {prod_m.precision:.3f} "
                     f"({drop:.1f}% relative drop), {breaches} SLA breach{'es' if breaches != 1 else ''}. Root cause: {cause}.")
 
+    timeline = build_timeline(prod, ref_m.error_rate, ref_m.precision, sla.min_precision, slices[0] if slices else None, TARGET, PRED)
     options = build_options(model_name, model_version, sla, health, slices, breaches)
     return DiagnosticReport(
         report_id=uuid.uuid4().hex[:12], scenario_id=scenario_id, model_name=model_name, model_version=model_version,
@@ -99,5 +101,6 @@ def run_diagnostics(
         precision_drop_pct=round(drop, 2), severity=severity, health=health, feature_drift=drift, slices=slices,
         sla=sla, sla_checks=checks, sla_breaches=breaches, root_cause=cause, root_cause_short=short,
         impacted_traffic_pct=round(impacted, 2), headline=headline, options=options,
+        timeline=timeline,
         markdown=render_markdown(model_name, model_version, headline, ref_m, prod_m, health, checks, drift, slices, options),
     )

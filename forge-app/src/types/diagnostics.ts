@@ -94,6 +94,33 @@ export interface RemediationOption {
   label: string | null;
 }
 
+export interface TimelinePoint {
+  /** ISO start of the day/hour bucket (UTC) */
+  bucket: string;
+  label: string;
+  n: number;
+  precision: number | null;
+  recall: number | null;
+  error_rate: number;
+  /** Top failing cohort's share of this bucket's traffic (0-100) */
+  cohort_traffic_pct: number | null;
+  cohort_error_rate: number | null;
+  /** Too few rows for a reliable rate; the chart leaves a gap */
+  low_n: boolean;
+}
+
+export interface Timeline {
+  granularity: 'day' | 'hour';
+  time_column: string;
+  points: TimelinePoint[];
+  reference_precision: number;
+  reference_error_rate: number;
+  min_precision: number;
+  cohort: string | null;
+  /** First bucket of a sustained error-rate increase (3 sigma, 2 buckets in a row) */
+  onset: string | null;
+}
+
 export interface DiagnosticReport {
   report_id: string;
   scenario_id: string | null;
@@ -118,6 +145,7 @@ export interface DiagnosticReport {
   headline: string;
   options: RemediationOption[];
   markdown: string;
+  timeline: Timeline | null;
 }
 
 // ------------------------------------------------------------------ app-level (not in Pydantic report)
