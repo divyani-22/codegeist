@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
-import type { CsvRequest, DiagnosticReport, MonitoredModel, ProjectOverview, SeedResult } from '../../../../src/types/diagnostics';
+import type { CsvRequest, DiagnosticReport, FixComparison, MonitoredModel, ProjectOverview, SeedResult } from '../../../../src/types/diagnostics';
 import type { Bridge } from '../api/forgeBridge';
+import { FixResult } from '../components/FixResult';
 import { IntegrationsBar } from '../components/IntegrationsBar';
 import { SelfTestCard } from '../components/SelfTestCard';
 import { EvidenceTabs } from '../components/EvidenceTabs';
@@ -66,6 +67,8 @@ function CsvDrawer({ bridge, open, onClose }: { bridge: Bridge; open: boolean; o
   const [err, setErr] = useState<string | null>(null);
   const [report, setReport] = useState<DiagnosticReport | null>(null);
   const [sample, setSample] = useState(false);
+  const [after, setAfter] = useState<File | null>(null);
+  const [fix, setFix] = useState<FixComparison | null>(null);
 
   const pick = (set: (f: File) => void) => (f: File) => {
     if (f.size > MAX_BYTES) return setErr(`${f.name} is larger than 2 MB. Sample it down or keep fewer columns, then try again.`);
@@ -100,6 +103,20 @@ function CsvDrawer({ bridge, open, onClose }: { bridge: Bridge; open: boolean; o
     }
     setBusy(false);
   };
+  const verifyFix = async () => {
+    if (!ref || !prod || !after) return;
+    setBusy('run'); setErr(null); setFix(null);
+    try {
+      setFix(await bridge.call<FixComparison>('project.verifyFix', {
+        reference: await ref.text(), production_before: await prod.text(), production_after: await after.text(),
+        model_name: form.model_name, model_version: form.model_version,
+        min_precision: Number(form.min_precision), max_psi: Number(form.max_psi), max_null_rate: Number(form.max_null_rate),
+      }));
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : 'The comparison failed.');
+    }
+    setBusy(false);
+  };
   const field = (k: keyof typeof form, label: string, props: React.InputHTMLAttributes<HTMLInputElement> = {}) => {
     const bad = k !== 'model_name' && k !== 'model_version' && (form[k] === '' || Number.isNaN(Number(form[k])));
     return (
@@ -129,6 +146,17 @@ function CsvDrawer({ bridge, open, onClose }: { bridge: Bridge; open: boolean; o
           {field('max_psi', 'Maximum PSI', { inputMode: 'decimal' })}
           {field('max_null_rate', 'Maximum null rate', { inputMode: 'decimal' })}
         </div>
+        <details className="ma-details">
+          <summary>Check a fix: compare with production data after the change</summary>
+          <div className="ma-stack" style={{ gap: 8, padding: '0 var(--ds-space-200) var(--ds-space-200)' }}>
+            <p className="ma-muted" style={{ margin: 0 }}>Uses the reference and thresholds above. A fix is called verified only if the SLA is cleared on the same baseline.</p>
+            <FileDrop label="Production CSV after the fix" file={after} onFile={pick(setAfter)} />
+            <div className="ma-row">
+              <button className="ma-btn" disabled={!ref || !prod || !after || !!busy} onClick={verifyFix}>{busy === 'run' && <span className="ma-spinner" />}Verify the fix</button>
+            </div>
+            {fix && <FixResult result={fix} />}
+          </div>
+        </details>
         <div className="ma-row">
           <button className="ma-btn ma-btn--primary" disabled={!ref || !prod || !!busy} onClick={run}>{busy === 'run' && <span className="ma-spinner" />}Run analysis</button>
           {(!ref || !prod) && <span className="ma-caption">Add both files to run.</span>}
