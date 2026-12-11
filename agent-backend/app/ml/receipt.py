@@ -52,6 +52,7 @@ def result_fingerprint(rep: DiagnosticReport) -> str:
         "drift": sorted((d.feature, _r(d.psi), _r(d.test_statistic), _r(d.p_value), d.status) for d in rep.feature_drift),
         "slices": [(s.description, s.n, _r(s.error_rate), _r(s.error_concentration)) for s in rep.slices],
         "sla": [(c.name, _r(c.observed), c.passed) for c in rep.sla_checks],
+        "confidence": [rep.confidence.verdict, rep.confidence.drop_ci_pp] if rep.confidence else None,
     }
     return _sha(_canon(core))
 

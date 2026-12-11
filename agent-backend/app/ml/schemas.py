@@ -122,6 +122,15 @@ class Timeline(BaseModel):
     onset: Optional[str] = Field(default=None, description="First bucket of a sustained error-rate increase (3 sigma, 2 buckets in a row)")
 
 
+class Confidence(BaseModel):
+    """Is the observed precision drop distinguishable from sampling noise? (95% bootstrap interval, in points)"""
+    verdict: Literal["confirmed", "not_confirmed", "insufficient_data"]
+    reference_predicted_positives: int
+    production_predicted_positives: int
+    drop_ci_pp: Optional[tuple[float, float]] = None
+    reason: Optional[str] = None
+
+
 class Receipt(BaseModel):
     """Content-addressed fingerprint of one run's inputs, thresholds and results (see app/ml/receipt.py)."""
     schema_version: int
@@ -159,3 +168,4 @@ class DiagnosticReport(BaseModel):
     markdown: str = ""
     timeline: Optional[Timeline] = None
     receipt: Optional[Receipt] = None
+    confidence: Optional[Confidence] = None

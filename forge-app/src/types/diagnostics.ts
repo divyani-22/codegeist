@@ -122,6 +122,14 @@ export interface Timeline {
   onset: string | null;
 }
 
+export interface Confidence {
+  verdict: 'confirmed' | 'not_confirmed' | 'insufficient_data';
+  reference_predicted_positives: number;
+  production_predicted_positives: number;
+  drop_ci_pp: [number, number] | null;
+  reason: string | null;
+}
+
 export interface Receipt {
   schema_version: number;
   engine: string;
@@ -158,6 +166,7 @@ export interface DiagnosticReport {
   markdown: string;
   timeline: Timeline | null;
   receipt: Receipt | null;
+  confidence: Confidence | null;
 }
 
 // ------------------------------------------------------------------ app-level (not in Pydantic report)
