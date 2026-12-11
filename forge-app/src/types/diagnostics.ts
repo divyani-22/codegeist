@@ -129,6 +129,8 @@ export interface Confidence {
   reference_predicted_positives: number;
   production_predicted_positives: number;
   drop_ci_pp: [number, number] | null;
+  reference_precision_ci: [number, number] | null;
+  production_precision_ci: [number, number] | null;
   reason: string | null;
 }
 

@@ -131,6 +131,8 @@ class Confidence(BaseModel):
     reference_predicted_positives: int
     production_predicted_positives: int
     drop_ci_pp: Optional[tuple[float, float]] = None
+    reference_precision_ci: Optional[tuple[float, float]] = None
+    production_precision_ci: Optional[tuple[float, float]] = None
     reason: Optional[str] = None
 
 
