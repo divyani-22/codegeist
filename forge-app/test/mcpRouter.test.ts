@@ -41,3 +41,21 @@ test('summariseReport keeps the top drifted features, worst cohort and failed SL
   assert.equal(s.healthScore, 60);
   assert.equal(s.topFailingCohort?.description, 'os=Android 14');
 });
+
+test('summariseReport passes on the precision-drop interval and the incident kind so agents do not overstate a drop', () => {
+  const s = summariseReport({
+    model_name: 'M', model_version: '1', severity: 'warning', health: { score: 80 }, feature_drift: [], slices: [], sla_checks: [],
+    incident_kind: 'performance_regression_only',
+    confidence: { verdict: 'not_confirmed', drop_ci_pp: [-2.5, 0.8], reason: 'The 95% interval of the precision drop includes zero, so the drop may be sampling noise.' },
+  }) as { incidentKind: string; precisionDrop: { verdict: string; ci95Points: number[] | null; note: string | null } };
+  assert.equal(s.incidentKind, 'performance_regression_only');
+  assert.equal(s.precisionDrop.verdict, 'not_confirmed');
+  assert.deepEqual(s.precisionDrop.ci95Points, [-2.5, 0.8]);
+  assert.match(s.precisionDrop.note ?? '', /sampling noise/);
+});
+
+test('summariseReport still works on reports without the new fields', () => {
+  const s = summariseReport({ model_name: 'M', model_version: '1', severity: 'healthy', health: { score: 99 } }) as { incidentKind: string | null; precisionDrop: unknown };
+  assert.equal(s.incidentKind, null);
+  assert.equal(s.precisionDrop, null);
+});
