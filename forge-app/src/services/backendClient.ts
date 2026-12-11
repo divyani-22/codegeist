@@ -1,6 +1,6 @@
 import { invokeRemote } from '@forge/api';
 import type {
-  CsvRequest, DiagnosticReport, IssueState, RemediationId, ScenarioInfo, SlaThresholds,
+  CsvRequest, DiagnosticReport, IssueState, RemediationId, ScenarioInfo, SelfTestResult, SlaThresholds,
 } from '../types/diagnostics';
 
 /** Remote key declared in manifest.yml. Forge attaches the Forge Invocation Token (and, with auth enabled, the user token). */
@@ -41,6 +41,7 @@ export interface ModelCardPayload {
 }
 
 export const backend = {
+  selfTest: () => call<SelfTestResult>('/api/selftest', 'GET'),
   scenarios: () => call<ScenarioInfo[]>('/api/scenarios', 'GET'),
   scenarioReport: (id: string) => call<DiagnosticReport>(`/api/diagnostics/scenario/${enc(id)}`, 'POST'),
   csvReport: (req: CsvRequest) => call<DiagnosticReport>('/api/diagnostics/csv-json', 'POST', req),

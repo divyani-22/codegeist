@@ -311,3 +311,13 @@ export interface Precedent {
   byDecision: Partial<Record<RemediationId, string[]>>;
   errors?: string[];
 }
+
+export interface SelfTestResult {
+  trials_per_kind: number;
+  synthetic: boolean;
+  faults: { n: number; detected: number; localized: number };
+  controls: { n: number; false_alarms: number };
+  by_kind: Record<string, { n: number; flagged: number; localized?: number }>;
+  /** Present for a live run; absent for the recorded benchmark shown in the replay. */
+  seconds?: number;
+}

@@ -7,7 +7,7 @@ import { ledgerDrill, ledgerView, recordFromState } from './services/auditLedger
 import { getOrganizationalBlastRadius, twgConnectivity } from './services/teamworkGraphService';
 import { getSeedRecord, seedDemoWorkspace } from './services/seederService';
 import type {
-  CsvRequest, DiagnosticReport, IssueState, MonitoredModel, ProjectOverview, RemediationId, SeedResult,
+  CsvRequest, DiagnosticReport, IssueState, MonitoredModel, ProjectOverview, RemediationId, SeedResult, SelfTestResult,
 } from './types/diagnostics';
 
 const resolver = new Resolver();
@@ -151,6 +151,15 @@ resolver.define('project.scenarioReport', async (req): Promise<DiagnosticReport>
   if (!Object.values(SCENARIO_BY_NAME).includes(id)) throw new Error('Unknown scenario');
   try {
     return await cachedScenarioReport(id);
+  } catch (e) {
+    return friendly(e);
+  }
+});
+
+/** Detector self-test: the agent plants known faults in synthetic data and reports what the engine really caught. */
+resolver.define('project.selftest', async (): Promise<SelfTestResult> => {
+  try {
+    return await backend.selfTest();
   } catch (e) {
     return friendly(e);
   }

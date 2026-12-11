@@ -1,0 +1,49 @@
+{
+  "trials_per_kind": 30,
+  "by_kind": {
+    "null_bug": {
+      "n": 30,
+      "flagged": 30,
+      "localized": 30
+    },
+    "null_bug_mild": {
+      "n": 30,
+      "flagged": 30,
+      "localized": 29
+    },
+    "numeric_shift_in_cohort": {
+      "n": 30,
+      "flagged": 30,
+      "localized": 30
+    },
+    "numeric_shift_mild": {
+      "n": 30,
+      "flagged": 30,
+      "localized": 30
+    },
+    "category_prior_shift": {
+      "n": 30,
+      "flagged": 30,
+      "localized": 30
+    },
+    "new_category": {
+      "n": 30,
+      "flagged": 30,
+      "localized": 30
+    },
+    "control": {
+      "n": 30,
+      "flagged": 1
+    }
+  },
+  "synthetic": true,
+  "faults": {
+    "n": 180,
+    "detected": 180,
+    "localized": 179
+  },
+  "controls": {
+    "n": 30,
+    "false_alarms": 1
+  }
+}
