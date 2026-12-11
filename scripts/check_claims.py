@@ -1,4 +1,4 @@
-"""Fails if a number quoted in JUDGES.md differs from the committed benchmark results."""
+"""Fails if a number quoted in JUDGES.md or docs/SUBMISSION.md differs from the committed benchmark results."""
 import json
 import re
 import sys
@@ -11,9 +11,10 @@ expected = {
     "faults_localized": f"{res['faults']['localized']}/{res['faults']['n']}",
     "false_alarms": f"{res['controls']['false_alarms']}/{res['controls']['n']}",
 }
-text = (root / "JUDGES.md").read_text()
-found = dict(re.findall(r"<!--claim:(\w+)-->(.*?)<!--/claim-->", text))
-bad = [f"{k}: JUDGES.md says {found.get(k)!r}, results.json says {v!r}" for k, v in expected.items() if found.get(k) != v]
+bad = []
+for doc in ("JUDGES.md", "docs/SUBMISSION.md"):
+    found = dict(re.findall(r"<!--claim:(\w+)-->(.*?)<!--/claim-->", (root / doc).read_text()))
+    bad += [f"{k}: {doc} says {found.get(k)!r}, results.json says {v!r}" for k, v in expected.items() if found.get(k) != v]
 if bad:
     print("\n".join(bad))
     sys.exit(1)
