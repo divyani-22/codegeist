@@ -12,6 +12,8 @@ With ModelAudit you **assign the Jira issue to ModelAudit** (or `@mention` it, o
 
 No paid LLM is used anywhere. All analysis is deterministic Python (`numpy`, `pandas`, `scipy`).
 
+**Judges:** start with [`JUDGES.md`](JUDGES.md) (criteria map, five-minute path, measured results and honest limits).
+
 ## Architecture
 
 ```mermaid
