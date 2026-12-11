@@ -56,7 +56,7 @@ export function Verdict({ report, compact = false }: { report: DiagnosticReport;
           {report.confidence.verdict === 'insufficient_data'
             ? `Not enough data for a verdict on the precision drop. ${report.confidence.reason ?? ''}`
             : report.confidence.drop_ci_pp
-              ? `Precision drop, 95% interval: ${report.confidence.drop_ci_pp[0].toFixed(1)} to ${report.confidence.drop_ci_pp[1].toFixed(1)} points. ${report.confidence.verdict === 'confirmed' ? 'Distinguishable from sampling noise.' : 'Could be sampling noise.'}`
+              ? `Precision drop, 95% interval: ${report.confidence.drop_ci_pp[0].toFixed(1)} to ${report.confidence.drop_ci_pp[1].toFixed(1)} points. ${report.confidence.verdict === 'confirmed' ? 'Distinguishable from sampling noise.' : 'Could be sampling noise.'}${report.confidence.production_precision_ci ? ` Production precision ${prod.toFixed(3)}, 95% interval ${report.confidence.production_precision_ci[0].toFixed(3)} to ${report.confidence.production_precision_ci[1].toFixed(3)}.` : ''}`
               : ''}
         </p>
       )}
