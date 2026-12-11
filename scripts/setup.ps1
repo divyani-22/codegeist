@@ -51,7 +51,7 @@ try {
     if (-not (Have $t)) { Fail "$t not found. Install it first (Node 22 LTS from https://nodejs.org)."; throw "missing $t" }
   }
   $nodeMajor = [int]((node -v).TrimStart("v").Split(".")[0])
-  if ($nodeMajor -ne 22) { Warn "Node $(node -v) found. Forge expects Node 22 LTS; continue at your own risk." } else { Ok "Node $(node -v)" }
+  if ($nodeMajor -ne 22) { Warn "Node $(node -v) found. Forge CLI 16.1.0 needs Node 22.23.4+ (or 24.22.1+). Install the latest Node 22 LTS from https://nodejs.org if forge misbehaves." } else { Ok "Node $(node -v)" }
 
   $py = $null
   foreach ($c in @("py", "python", "python3")) { if (Have $c) { $py = $c; break } }
@@ -67,10 +67,11 @@ try {
   } else { Ok "forge $(forge --version)" }
 
   # Usage analytics prompt blocks non-interactive use; answer it once (change to true if you like).
-  forge settings set usage-analytics false 2>&1 | Out-Null
+  # cmd /c keeps PowerShell 5.1 from turning native stderr output into a terminating error.
+  cmd /c "forge settings set usage-analytics false >nul 2>&1"
 
-  $loggedIn = $false
-  try { forge whoami 2>&1 | Out-Null; $loggedIn = ($LASTEXITCODE -eq 0) } catch { $loggedIn = $false }
+  cmd /c "forge whoami >nul 2>&1"
+  $loggedIn = ($LASTEXITCODE -eq 0)
   if (-not $loggedIn) {
     Warn "Not logged in to Forge. Starting 'forge login' (interactive: it asks for your Atlassian email and an API token)."
     Write-Host "  Create a token at https://id.atlassian.com/manage-profile/security/api-tokens and paste it only into this prompt."
@@ -145,7 +146,9 @@ try {
 }
 catch {
   Write-Host ""
-  Write-Host "Setup stopped: $($_.Exception.Message)" -ForegroundColor Red
+  Write-Host "Setup stopped:" -ForegroundColor Red
+  Write-Host ($_ | Out-String) -ForegroundColor Red
+  if ($_.InvocationInfo) { Write-Host $_.InvocationInfo.PositionMessage -ForegroundColor Red }
 }
 finally {
   Write-Host ""
