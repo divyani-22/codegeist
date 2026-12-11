@@ -13,3 +13,6 @@ export const IconUpload = make(<><path d="M8 11V3M5 6l3-3 3 3" /><path d="M2.5 1
 export const IconClose = make(<path d="M3.5 3.5l9 9M12.5 3.5l-9 9" />);
 export const IconPlus = make(<path d="M8 3v10M3 8h10" />);
 export const IconFile = make(<><path d="M4 1.5h5l3 3v10H4z" /><path d="M9 1.5v3h3" /></>);
+export const IconPulse = make(<path d="M1.5 8.5h3l1.5-4 3 8 1.5-4h4" />);
+export const IconSun = make(<><circle cx="8" cy="8" r="3" /><path d="M8 1.5v1.5M8 13v1.5M1.5 8H3M13 8h1.5M3.4 3.4l1 1M11.6 11.6l1 1M3.4 12.6l1-1M11.6 4.4l1-1" /></>);
+export const IconMoon = make(<path d="M13 9.5A5.5 5.5 0 0 1 6.5 3a5.5 5.5 0 1 0 6.5 6.5z" />);

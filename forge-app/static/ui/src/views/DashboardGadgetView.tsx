@@ -31,18 +31,21 @@ export function DashboardGadgetView({ bridge }: { bridge: Bridge }) {
   return (
     <div className="ma-gadget">
       <div className="ma-gadget__top">
-        {s?.meanHealth != null ? <HealthScoreRing score={s.meanHealth} size={56} /> : <div style={{ width: 56, height: 56 }} aria-hidden="true" />}
-        <div className="ma-gadget__stats ma-grow">
-          <div className="ma-gadget__stat"><span className="ma-caption">SLA breaches</span><strong style={{ color: s && s.activeBreaches > 0 ? '#c9372c' : undefined }}>{s ? s.activeBreaches : '—'}</strong></div>
-          <div className="ma-gadget__stat"><span className="ma-caption">Open drift tickets</span><strong>{s ? s.openDriftTickets : '—'}</strong></div>
+        <div style={{ display: 'grid', justifyItems: 'center', gap: 2 }}>
+          {s?.meanHealth != null ? <HealthScoreRing score={s.meanHealth} size={56} /> : <span className="ma-skel" style={{ width: 56, height: 56, borderRadius: '50%' }} />}
+          <span className="ma-caption">Mean health</span>
         </div>
-        <button className="ma-btn ma-btn--subtle" onClick={load} disabled={busy} aria-label="Refresh fleet health">
+        <dl className="ma-gadget__stats ma-grow">
+          <div className="ma-gadget__stat"><dt>SLA breaches</dt><dd className={s && s.activeBreaches > 0 ? 'is-bad' : ''}>{s ? s.activeBreaches : '—'}</dd></div>
+          <div className="ma-gadget__stat"><dt>Open drift tickets</dt><dd>{s ? s.openDriftTickets : '—'}</dd></div>
+        </dl>
+        <button className="ma-btn ma-btn--subtle ma-btn--icon" onClick={load} disabled={busy} aria-label="Refresh fleet health">
           {busy ? <span className="ma-spinner" /> : <IconRefresh />}
         </button>
       </div>
 
       {err && <div className="ma-banner ma-banner--critical" role="alert"><div className="ma-row"><IconAlert />{err}</div></div>}
-      {!ov && !err && <p className="ma-muted" style={{ margin: 0 }} aria-busy="true">Loading fleet health…</p>}
+      {!ov && !err && <div className="ma-stack" style={{ gap: 'var(--ds-space-100)' }} aria-busy="true" aria-label="Loading fleet health">{[0, 1, 2].map((i) => <span key={i} className="ma-skel" style={{ height: 40 }} />)}</div>}
 
       {ov && ov.models.length === 0 && (
         <div className="ma-empty">
@@ -59,7 +62,7 @@ export function DashboardGadgetView({ bridge }: { bridge: Bridge }) {
             return (
               <li key={m.pageId} className="ma-gadget__item">
                 <div style={{ minWidth: 0 }}>
-                  <div style={{ fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{m.modelName} <span className="ma-pill">{m.modelVersion}</span></div>
+                  <div className="ma-truncate" style={{ fontWeight: 600 }}>{m.modelName} <span className="ma-pill">{m.modelVersion}</span></div>
                   <div className="ma-row" style={{ gap: 6, flexWrap: 'nowrap' }}>
                     {m.healthScore === null ? <span className="ma-caption">Not checked</span> : (
                       <><span className="ma-minibar" role="img" aria-label={`Health ${m.healthScore} of 100`}><span style={{ width: `${m.healthScore}%`, background: healthColor(m.healthScore) }} /></span>
@@ -68,7 +71,7 @@ export function DashboardGadgetView({ bridge }: { bridge: Bridge }) {
                   <div className="ma-caption">{m.openIssues.length === 0 ? 'No open ticket' : m.openIssues.slice(0, 2).map((i, n) => (
                     <span key={i.key}>{n > 0 && ', '}<ExternalLink href={i.url}>{i.key}</ExternalLink></span>))}</div>
                 </div>
-                <StatusLozenge tone={tone}>{sev ? GADGET_LOZENGE[sev].toUpperCase() : severityLabel(sev)}</StatusLozenge>
+                <StatusLozenge tone={tone}>{sev ? GADGET_LOZENGE[sev] : severityLabel(sev)}</StatusLozenge>
               </li>
             );
           })}

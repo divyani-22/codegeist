@@ -1,38 +1,190 @@
-/* Atlassian Design System palette, type and shape tokens (light theme). No external fonts or assets. */
+/*
+ * Atlassian Design System tokens, by their real names (from @atlaskit/tokens, atlassian-light / atlassian-dark).
+ *
+ * Inside Jira, `view.theme.enable()` injects Atlassian's own theme CSS. Its selectors
+ * (html[data-color-mode][data-theme~=...]) are more specific than the ones below, so the host theme always wins
+ * and the app follows Jira's light or dark mode. These values are only the fallback for local preview and for
+ * the moment before the host theme arrives. Never reference a hex colour in components: use a token.
+ */
 :root {
-  --ds-surface: #ffffff;
-  --ds-surface-sunken: #f7f8f9;
-  --ds-surface-hover: #f1f2f4;
-  --ds-border: #dcdfe4;
-  --ds-text: #172b4d;
-  --ds-text-subtle: #44546f;
-  --ds-text-subtlest: #626f86;
+  color-scheme: light;
+  --ds-surface: #FFFFFF;
+  --ds-surface-hovered: #F0F1F2;
+  --ds-surface-raised: #FFFFFF;
+  --ds-surface-overlay: #FFFFFF;
+  --ds-surface-sunken: #F8F8F8;
+  --ds-text: #292A2E;
+  --ds-text-subtle: #505258;
+  --ds-text-subtlest: #6B6E76;
+  --ds-text-disabled: #080F214A;
+  --ds-text-inverse: #FFFFFF;
+  --ds-text-danger: #AE2E24;
+  --ds-text-warning: #9E4C00;
+  --ds-text-success: #4C6B1F;
+  --ds-text-information: #1558BC;
+  --ds-text-brand: #1868DB;
+  --ds-link: #1868DB;
+  --ds-link-pressed: #1558BC;
+  --ds-icon: #292A2E;
+  --ds-icon-subtle: #505258;
+  --ds-icon-danger: #C9372C;
+  --ds-icon-warning: #E06C00;
+  --ds-icon-success: #6A9A23;
+  --ds-icon-brand: #1868DB;
+  --ds-border: #0B120E24;
+  --ds-border-bold: #7D818A;
+  --ds-border-focused: #4688EC;
+  --ds-border-input: #8C8F97;
+  --ds-border-danger: #E2483D;
+  --ds-border-warning: #E06C00;
+  --ds-border-success: #6A9A23;
+  --ds-border-brand: #1868DB;
+  --ds-border-information: #357DE8;
+  --ds-background-neutral: #0515240F;
+  --ds-background-neutral-hovered: #0B120E24;
+  --ds-background-neutral-pressed: #080F214A;
+  --ds-background-neutral-subtle: #00000000;
+  --ds-background-neutral-subtle-hovered: #0515240F;
+  --ds-background-neutral-subtle-pressed: #0B120E24;
+  --ds-background-brand-bold: #1868DB;
+  --ds-background-brand-bold-hovered: #1558BC;
+  --ds-background-brand-bold-pressed: #144794;
+  --ds-background-selected: #E9F2FE;
+  --ds-background-selected-hovered: #CFE1FD;
+  --ds-background-disabled: #0515240F;
+  --ds-background-input: #FFFFFF;
+  --ds-background-input-hovered: #F8F8F8;
+  --ds-background-danger: #FFECEB;
+  --ds-background-danger-bold: #C9372C;
+  --ds-background-warning: #FFF5DB;
+  --ds-background-success: #EFFFD6;
+  --ds-background-information: #E9F2FE;
+  --ds-background-accent-gray-subtler: #DDDEE1;
+  --ds-blanket: #050C1F75;
+  --ds-shadow-raised: 0px 1px 1px #1E1F2140, 0px 0px 1px #1E1F214F;
+  --ds-shadow-overlay: 0px 8px 12px #1E1F2126, 0px 0px 1px #1E1F214F;
+  --ds-chart-neutral: #8C8F97;
+  --ds-chart-brand: #357DE8;
+  --ds-chart-danger: #E2483D;
+  --ds-chart-warning: #F68909;
+  --ds-chart-success: #82B536;
+  --ds-skeleton: #0515240F;
+  --ds-skeleton-subtle: #17171708;
 
-  --ds-brand: #0c66e4;
-  --ds-brand-hover: #0055cc;
-  --ds-brand-subtle: #e9f2ff;
+  /* Shape (visual refresh) */
+  --ds-radius-xsmall: 0.125rem;
+  --ds-radius-small: 0.25rem;
+  --ds-radius-medium: 0.375rem;
+  --ds-radius-large: 0.5rem;
+  --ds-radius-xlarge: 0.75rem;
+  --ds-radius-full: 624.9375rem;
+  --ds-border-width: 0.0625rem;
+  --ds-border-width-focused: 0.125rem;
 
-  --ds-danger-text: #ae2e24;
-  --ds-danger-bg: #ffeceb;
-  --ds-danger-border: #f87168;
-  --ds-warning-text: #974f0c;
-  --ds-warning-bg: #fff7d6;
-  --ds-warning-border: #f5cd47;
-  --ds-success-text: #216e4e;
-  --ds-success-bg: #dcfff1;
-  --ds-success-border: #4bce97;
-  --ds-info-text: #0055cc;
-  --ds-info-bg: #e9f2ff;
+  /* Space */
+  --ds-space-025: 0.125rem;
+  --ds-space-050: 0.25rem;
+  --ds-space-075: 0.375rem;
+  --ds-space-100: 0.5rem;
+  --ds-space-150: 0.75rem;
+  --ds-space-200: 1rem;
+  --ds-space-250: 1.25rem;
+  --ds-space-300: 1.5rem;
+  --ds-space-400: 2rem;
 
-  --ds-radius-control: 3px;
-  --ds-radius-card: 8px;
-  --ds-space-050: 4px;
-  --ds-space-100: 8px;
-  --ds-space-150: 12px;
-  --ds-space-200: 16px;
-  --ds-space-300: 24px;
+  /* Type. Atlassian Sans is not loaded in the iframe (Forge CSP); the stack falls back to the platform UI face. */
+  --ds-font-family-body: "Atlassian Sans", ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Ubuntu, "Helvetica Neue", sans-serif;
+  --ds-font-family-code: "Atlassian Mono", ui-monospace, Menlo, "Segoe UI Mono", "Ubuntu Mono", monospace;
+  --ds-font-weight-regular: 400;
+  --ds-font-weight-medium: 500;
+  --ds-font-weight-semibold: 600;
+  --ds-font-weight-bold: 653;
+  --ds-font-heading-large: normal 653 1.5rem/1.75rem var(--ds-font-family-body);
+  --ds-font-heading-medium: normal 653 1.25rem/1.5rem var(--ds-font-family-body);
+  --ds-font-heading-small: normal 653 1rem/1.25rem var(--ds-font-family-body);
+  --ds-font-heading-xsmall: normal 653 0.875rem/1.25rem var(--ds-font-family-body);
+  --ds-font-heading-xxsmall: normal 653 0.75rem/1rem var(--ds-font-family-body);
+  --ds-font-body: normal 400 0.875rem/1.25rem var(--ds-font-family-body);
+  --ds-font-body-small: normal 400 0.75rem/1rem var(--ds-font-family-body);
+  --ds-font-metric-large: normal 653 1.75rem/2rem var(--ds-font-family-body);
+  --ds-font-metric-medium: normal 653 1.5rem/1.75rem var(--ds-font-family-body);
+  --ds-font-metric-small: normal 653 1rem/1.25rem var(--ds-font-family-body);
 
-  --ds-font: -apple-system, BlinkMacSystemFont, "Segoe UI", "Roboto", "Oxygen", "Ubuntu", "Fira Sans", "Droid Sans", "Helvetica Neue", sans-serif;
-  --ds-font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  --ds-focus: 0 0 0 2px #ffffff, 0 0 0 4px #388bff;
+  /* Motion (atlassian-motion) */
+  --ds-duration-xshort: 100ms;
+  --ds-duration-short: 150ms;
+  --ds-duration-medium: 200ms;
+  --ds-duration-long: 250ms;
+  --ds-duration-xlong: 400ms;
+  --ds-duration-xxlong: 600ms;
+  --ds-easing-out-practical: cubic-bezier(0.4, 1, 0.6, 1);
+  --ds-easing-out-quart: cubic-bezier(0.25, 1, 0.5, 1);
+  --ds-easing-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  --ds-easing-out-bold: cubic-bezier(0, 0.4, 0, 1);
+  --ds-easing-inout-bold: cubic-bezier(0.4, 0, 0, 1);
+}
+
+html[data-color-mode="dark"] {
+  color-scheme: dark;
+  --ds-surface: #1F1F21;
+  --ds-surface-hovered: #242528;
+  --ds-surface-raised: #242528;
+  --ds-surface-overlay: #2B2C2F;
+  --ds-surface-sunken: #18191A;
+  --ds-text: #CECFD2;
+  --ds-text-subtle: #A9ABAF;
+  --ds-text-subtlest: #96999E;
+  --ds-text-disabled: #E5E9F640;
+  --ds-text-inverse: #1F1F21;
+  --ds-text-danger: #FD9891;
+  --ds-text-warning: #FBC828;
+  --ds-text-success: #B3DF72;
+  --ds-text-information: #8FB8F6;
+  --ds-text-brand: #669DF1;
+  --ds-link: #669DF1;
+  --ds-link-pressed: #8FB8F6;
+  --ds-icon: #CECFD2;
+  --ds-icon-subtle: #A9ABAF;
+  --ds-icon-danger: #F15B50;
+  --ds-icon-warning: #FBC828;
+  --ds-icon-success: #82B536;
+  --ds-icon-brand: #669DF1;
+  --ds-border: #E3E4F21F;
+  --ds-border-bold: #7E8188;
+  --ds-border-focused: #8FB8F6;
+  --ds-border-input: #7E8188;
+  --ds-border-danger: #F15B50;
+  --ds-border-warning: #F68909;
+  --ds-border-success: #82B536;
+  --ds-border-brand: #669DF1;
+  --ds-border-information: #4688EC;
+  --ds-background-neutral: #CECED912;
+  --ds-background-neutral-hovered: #E3E4F21F;
+  --ds-background-neutral-pressed: #E5E9F640;
+  --ds-background-neutral-subtle-hovered: #CECED912;
+  --ds-background-neutral-subtle-pressed: #E3E4F21F;
+  --ds-background-brand-bold: #669DF1;
+  --ds-background-brand-bold-hovered: #8FB8F6;
+  --ds-background-brand-bold-pressed: #ADCBFB;
+  --ds-background-selected: #1C2B42;
+  --ds-background-selected-hovered: #123263;
+  --ds-background-disabled: #E3E4F21F;
+  --ds-background-input: #242528;
+  --ds-background-input-hovered: #2B2C2F;
+  --ds-background-danger: #42221F;
+  --ds-background-danger-bold: #F87168;
+  --ds-background-warning: #3A2C1F;
+  --ds-background-success: #28311B;
+  --ds-background-information: #1C2B42;
+  --ds-background-accent-gray-subtler: #4B4D51;
+  --ds-blanket: #10121499;
+  --ds-shadow-raised: 0px 0px 0px 1px #00000000, 0px 1px 1px #01040480, 0px 0px 1px #01040480;
+  --ds-shadow-overlay: 0px 0px 0px 1px #BDBDBD1F, 0px 8px 12px #0104045C, 0px 0px 1px 1px #01040480;
+  --ds-chart-neutral: #7E8188;
+  --ds-chart-brand: #4688EC;
+  --ds-chart-danger: #E2483D;
+  --ds-chart-warning: #F68909;
+  --ds-chart-success: #82B536;
+  --ds-skeleton: #CECED912;
+  --ds-skeleton-subtle: #BDBDBD0A;
 }

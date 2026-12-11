@@ -28,6 +28,12 @@ function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
   });
 }
 
+/** Local preview only: ?theme=dark|light, otherwise the OS setting. Inside Jira the host theme decides. */
+export function applyPreviewTheme(pref: string | null) {
+  const dark = pref ? pref === 'dark' : window.matchMedia?.('(prefers-color-scheme: dark)').matches;
+  document.documentElement.setAttribute('data-color-mode', dark ? 'dark' : 'light');
+}
+
 export async function getBridge(): Promise<Bridge> {
   try {
     // Imported lazily: @forge/bridge throws at load time when not running inside Jira.
@@ -36,6 +42,8 @@ export async function getBridge(): Promise<Bridge> {
       moduleKey?: string;
       extension?: { type?: string; moduleKey?: string; issue?: { key?: string }; project?: { key?: string } };
     };
+    // Follow Jira's light or dark theme: Forge injects Atlassian's token CSS and sets html[data-color-mode].
+    void view.theme?.enable?.().catch(() => undefined);
     const type = ctx.extension?.type ?? '';
     const moduleKey = ctx.moduleKey ?? ctx.extension?.moduleKey ?? '';
     return {
@@ -50,6 +58,7 @@ export async function getBridge(): Promise<Bridge> {
     };
   } catch {
     const params = new URLSearchParams(window.location.search);
+    applyPreviewTheme(params.get('theme'));
     const v = params.get('view');
     const kind: ViewKind = v === 'gadget' ? 'dashboardGadget' : v === 'project' ? 'projectPage' : v === 'confluence' ? 'confluenceAbout' : 'issuePanel';
     return {

@@ -1,49 +1,39 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import type { CsvRequest, DiagnosticReport, MonitoredModel, ProjectOverview, SeedResult } from '../../../../src/types/diagnostics';
 import type { Bridge } from '../api/forgeBridge';
 import { IntegrationsBar } from '../components/IntegrationsBar';
 import { EvidenceTabs } from '../components/EvidenceTabs';
 import { ExternalLink, setPreviewMode } from '../components/ExternalLink';
-import { IconAlert, IconCheck, IconClose, IconFile, IconPlus, IconUpload } from '../components/Icons';
-import { Kpis } from '../components/Kpis';
+import { IconAlert, IconCheck, IconFile, IconPlus, IconPulse, IconUpload } from '../components/Icons';
+import { Drawer, Modal } from '../components/Overlay';
 import { StatusLozenge } from '../components/StatusLozenge';
+import { Verdict, VerdictSkeleton } from '../components/Verdict';
 import { healthColor, severityLabel, severityTone, utcStamp } from '../components/format';
 
 const MAX_BYTES = 2 * 1024 * 1024;
+// Real public data (ULB credit-card fraud, day 1 vs day 2), shipped with the UI. See datasets/real/ulb_creditcard/README.md.
+const SAMPLE = { reference: './samples/ulb-reference.csv', production: './samples/ulb-production.csv' };
 
-function Drawer({ title, subtitle, onClose, children }: { title: string; subtitle?: string; onClose: () => void; children: React.ReactNode }) {
-  useEffect(() => {
-    const h = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
-    window.addEventListener('keydown', h);
-    return () => window.removeEventListener('keydown', h);
-  }, [onClose]);
-  return (
-    <div className="ma-overlay" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <aside className="ma-drawer" role="dialog" aria-modal="true" aria-label={title}>
-        <div className="ma-drawer__head">
-          <div className="ma-grow"><h2>{title}</h2>{subtitle && <div className="ma-caption">{subtitle}</div>}</div>
-          <button className="ma-btn ma-btn--subtle" onClick={onClose} aria-label="Close"><IconClose /></button>
-        </div>
-        <div className="ma-drawer__body">{children}</div>
-      </aside>
-    </div>
-  );
-}
-
-function ModelDrawer({ bridge, model, onClose }: { bridge: Bridge; model: MonitoredModel; onClose: () => void }) {
+function ModelDrawer({ bridge, model, onClose }: { bridge: Bridge; model: MonitoredModel | null; onClose: () => void }) {
   const [report, setReport] = useState<DiagnosticReport | null>(null);
   const [err, setErr] = useState<string | null>(null);
+  const shown = useRef<MonitoredModel | null>(null);
+  if (model) shown.current = model; // keep content while the drawer animates out
+  const m = shown.current;
   useEffect(() => {
-    if (!model.scenarioId) return;
-    bridge.call<DiagnosticReport>('project.scenarioReport', { id: model.scenarioId }).then(setReport).catch((e: Error) => setErr(e.message));
-  }, [bridge, model.scenarioId]);
+    setReport(null); setErr(null);
+    if (!model?.scenarioId) return;
+    let live = true;
+    bridge.call<DiagnosticReport>('project.scenarioReport', { id: model.scenarioId }).then((r) => live && setReport(r)).catch((e: Error) => live && setErr(e.message));
+    return () => { live = false; };
+  }, [bridge, model]);
   return (
-    <Drawer title={`${model.modelName} ${model.modelVersion}`} subtitle="Latest check against its Model Card" onClose={onClose}>
-      {!model.scenarioId && <div className="ma-banner ma-banner--info">No reference and production datasets are connected for this model yet. Use <strong>Upload CSV Check</strong> to run an ad-hoc analysis.</div>}
+    <Drawer open={!!model} title={m ? `${m.modelName} ${m.modelVersion}` : ''} subtitle="Latest check against its Model Card" onClose={onClose}>
+      {m && !m.scenarioId && <div className="ma-banner ma-banner--info">No reference and production data is connected to this model yet. Use <strong>Upload CSV check</strong> to analyse an export.</div>}
       {err && <div className="ma-banner ma-banner--critical" role="alert">{err}</div>}
-      {model.scenarioId && !report && !err && <p className="ma-muted" aria-busy="true">Loading analysis…</p>}
-      {report && <div className="ma-stack"><Kpis report={report} /><EvidenceTabs report={report} audit={[]} /></div>}
-      <p className="ma-caption" style={{ marginTop: 16 }}>Model Card: <ExternalLink href={model.url}>{model.title}</ExternalLink></p>
+      {m?.scenarioId && !report && !err && <VerdictSkeleton />}
+      {report && <div className="ma-stack"><Verdict key={report.report_id} report={report} /><EvidenceTabs report={report} audit={[]} /></div>}
+      {m && <p className="ma-caption" style={{ marginTop: 'var(--ds-space-200)' }}>Model Card: <ExternalLink href={m.url}>{m.title}</ExternalLink></p>}
     </Drawer>
   );
 }
@@ -51,36 +41,53 @@ function ModelDrawer({ bridge, model, onClose }: { bridge: Bridge; model: Monito
 function FileDrop({ label, file, onFile }: { label: string; file: File | null; onFile: (f: File) => void }) {
   const [over, setOver] = useState(false);
   const input = useRef<HTMLInputElement>(null);
+  const id = useId();
   return (
-    <div>
-      <div className="ma-label" style={{ marginBottom: 4 }}>{label}</div>
-      <div className={`ma-drop ${over ? 'is-over' : ''} ${file ? 'is-set' : ''}`} role="button" tabIndex={0}
-        onClick={() => input.current?.click()} onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && input.current?.click()}
+    <div className="ma-field">
+      <span className="ma-label" id={id}>{label}</span>
+      <div className={`ma-drop ${over ? 'is-over' : ''} ${file ? 'is-set' : ''}`} role="button" tabIndex={0} aria-labelledby={id} aria-describedby={`${id}-v`}
+        onClick={() => input.current?.click()} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); input.current?.click(); } }}
         onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)}
         onDrop={(e) => { e.preventDefault(); setOver(false); const f = e.dataTransfer.files[0]; if (f) onFile(f); }}>
-        {file ? <span><IconFile /> {file.name} <span className="ma-caption">({(file.size / 1024).toFixed(0)} KB)</span></span>
-              : <span><IconUpload /> Drop a CSV here or click to browse</span>}
-        <input ref={input} type="file" accept=".csv,text/csv" hidden onChange={(e) => e.target.files?.[0] && onFile(e.target.files[0])} />
+        <span id={`${id}-v`}>{file ? <><IconFile /> {file.name} <span className="ma-caption">({(file.size / 1024).toFixed(0)} KB)</span></>
+          : <><IconUpload /> Drop a CSV or click to browse</>}</span>
+        <input ref={input} type="file" accept=".csv,text/csv" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) onFile(f); e.target.value = ''; }} />
       </div>
     </div>
   );
 }
 
-function CsvDrawer({ bridge, onClose }: { bridge: Bridge; onClose: () => void }) {
+function CsvDrawer({ bridge, open, onClose }: { bridge: Bridge; open: boolean; onClose: () => void }) {
   const [ref, setRef] = useState<File | null>(null);
   const [prod, setProd] = useState<File | null>(null);
   const [form, setForm] = useState({ model_name: 'Uploaded model', model_version: 'custom', min_precision: '0.90', max_psi: '0.20', max_null_rate: '0.02' });
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState<false | 'sample' | 'run'>(false);
   const [err, setErr] = useState<string | null>(null);
   const [report, setReport] = useState<DiagnosticReport | null>(null);
+  const [sample, setSample] = useState(false);
 
   const pick = (set: (f: File) => void) => (f: File) => {
-    if (f.size > MAX_BYTES) return setErr(`${f.name} is larger than 2 MB.`);
-    setErr(null); set(f);
+    if (f.size > MAX_BYTES) return setErr(`${f.name} is larger than 2 MB. Sample it down or keep fewer columns, then try again.`);
+    setErr(null); setSample(false); set(f);
+  };
+  const loadSample = async () => {
+    setBusy('sample'); setErr(null);
+    try {
+      const [a, b] = await Promise.all([SAMPLE.reference, SAMPLE.production].map(async (u) => {
+        const r = await fetch(u);
+        if (!r.ok) throw new Error(`could not load ${u} (${r.status})`);
+        return new File([await r.blob()], u.split('/').pop()!, { type: 'text/csv' });
+      }));
+      setRef(a); setProd(b); setSample(true);
+      setForm({ model_name: 'CardGuard', model_version: 'day-2', min_precision: '0.95', max_psi: '0.20', max_null_rate: '0.02' });
+    } catch (e) {
+      setErr(`The sample data could not be loaded: ${e instanceof Error ? e.message : 'unknown error'}. Download it from datasets/real/ulb_creditcard in the repository instead.`);
+    }
+    setBusy(false);
   };
   const run = async () => {
     if (!ref || !prod) return;
-    setBusy(true); setErr(null); setReport(null);
+    setBusy('run'); setErr(null); setReport(null);
     try {
       const body: CsvRequest = {
         reference: await ref.text(), production: await prod.text(), model_name: form.model_name, model_version: form.model_version,
@@ -88,53 +95,66 @@ function CsvDrawer({ bridge, onClose }: { bridge: Bridge; onClose: () => void })
       };
       setReport(await bridge.call<DiagnosticReport>('project.csvReport', body as unknown as Record<string, unknown>));
     } catch (e) {
-      setErr(e instanceof Error ? e.message : 'Analysis failed');
+      setErr(e instanceof Error ? e.message : 'The analysis failed.');
     }
     setBusy(false);
   };
-  const field = (k: keyof typeof form, label: string, props: React.InputHTMLAttributes<HTMLInputElement> = {}) => (
-    <label className="ma-field"><span className="ma-label">{label}</span>
-      <input className="ma-input" value={form[k]} onChange={(e) => setForm({ ...form, [k]: e.target.value })} {...props} /></label>
-  );
+  const field = (k: keyof typeof form, label: string, props: React.InputHTMLAttributes<HTMLInputElement> = {}) => {
+    const bad = k !== 'model_name' && k !== 'model_version' && (form[k] === '' || Number.isNaN(Number(form[k])));
+    return (
+      <label className="ma-field"><span className="ma-label">{label}</span>
+        <input className="ma-input" value={form[k]} aria-invalid={bad || undefined} onChange={(e) => setForm({ ...form, [k]: e.target.value })} {...props} /></label>
+    );
+  };
   return (
-    <Drawer title="Upload CSV Check" subtitle="Run drift and cohort diagnostics on your own data" onClose={onClose}>
+    <Drawer open={open} title="Upload CSV check" subtitle="Run the same drift and cohort engine on your own data" onClose={onClose}>
       <div className="ma-stack">
-        <p className="ma-muted" style={{ margin: 0 }}>Each file needs <code className="ma-mono">y_true</code> and <code className="ma-mono">y_pred</code> columns (0/1); an optional <code className="ma-mono">y_score</code> enables calibration checks. All other shared columns are analysed as features. Files stay inside your Atlassian-hosted request and are not stored.</p>
+        <div className="ma-sample">
+          <div className="ma-grow" style={{ minWidth: 220 }}>
+            <strong>No export handy? Try real public data</strong>
+            <div className="ma-caption">ULB credit-card fraud transactions, day 1 as reference and day 2 as production. Nothing injected; negatives are down-sampled to fit 2 MB.</div>
+          </div>
+          <button className="ma-btn" onClick={loadSample} disabled={!!busy}>{busy === 'sample' && <span className="ma-spinner" />}{sample ? 'Sample loaded' : 'Load sample data'}</button>
+        </div>
+        <p className="ma-muted" style={{ margin: 0 }}>Each file needs <code>y_true</code> and <code>y_pred</code> columns (0 or 1). An optional <code>y_score</code> adds a calibration check. Every other shared column is analysed as a feature. Files are sent for this analysis only and are not stored.</p>
         <div className="ma-form-grid">
-          <FileDrop label="Reference CSV" file={ref} onFile={pick(setRef)} />
-          <FileDrop label="Production CSV" file={prod} onFile={pick(setProd)} />
+          <FileDrop label="Reference CSV (known good)" file={ref} onFile={pick(setRef)} />
+          <FileDrop label="Production CSV (to check)" file={prod} onFile={pick(setProd)} />
         </div>
         <div className="ma-form-grid">
           {field('model_name', 'Model name', { maxLength: 80 })}
           {field('model_version', 'Version', { maxLength: 20 })}
-          {field('min_precision', 'Min precision', { inputMode: 'decimal' })}
-          {field('max_psi', 'Max PSI', { inputMode: 'decimal' })}
-          {field('max_null_rate', 'Max null rate', { inputMode: 'decimal' })}
+          {field('min_precision', 'Minimum precision', { inputMode: 'decimal' })}
+          {field('max_psi', 'Maximum PSI', { inputMode: 'decimal' })}
+          {field('max_null_rate', 'Maximum null rate', { inputMode: 'decimal' })}
         </div>
         <div className="ma-row">
-          <button className="ma-btn ma-btn--primary" disabled={!ref || !prod || busy} onClick={run}>{busy && <span className="ma-spinner" />}Run analysis</button>
+          <button className="ma-btn ma-btn--primary" disabled={!ref || !prod || !!busy} onClick={run}>{busy === 'run' && <span className="ma-spinner" />}Run analysis</button>
+          {(!ref || !prod) && <span className="ma-caption">Add both files to run.</span>}
         </div>
-        {err && <div className="ma-banner ma-banner--critical" role="alert"><div className="ma-row"><IconAlert />{err}</div></div>}
-        {report && <><div className="ma-banner"><strong>{report.headline}</strong></div><Kpis report={report} /><EvidenceTabs report={report} audit={[]} /></>}
+        {err && <div className="ma-banner ma-banner--critical" role="alert"><div className="ma-row" style={{ flexWrap: 'nowrap', alignItems: 'flex-start' }}><IconAlert /><span>{err}</span></div></div>}
+        {busy === 'run' && <VerdictSkeleton />}
+        {report && <div className="ma-stack"><Verdict key={report.report_id} report={report} /><EvidenceTabs report={report} audit={[]} /></div>}
       </div>
     </Drawer>
   );
 }
 
-function SeedDialog({ busy, onConfirm, onCancel }: { busy: boolean; onConfirm: () => void; onCancel: () => void }) {
+function FirstRun({ seeded, onSeed }: { seeded: boolean; onSeed: () => void }) {
   return (
-    <div className="ma-overlay ma-overlay--center" onMouseDown={(e) => e.target === e.currentTarget && !busy && onCancel()}>
-      <div className="ma-modal" role="dialog" aria-modal="true" aria-labelledby="seed-title">
-        <div className="ma-modal__head"><h2 id="seed-title">Seed demo workspace?</h2></div>
-        <div className="ma-modal__body">
-          <p className="ma-muted" style={{ margin: 0 }}>This creates three Confluence Model Cards (FraudShield, ChurnGuard, CreditRank) and three Jira issues in this project, each linked to its card. Running it again reuses what already exists; nothing is duplicated.</p>
-        </div>
-        <div className="ma-modal__foot">
-          <button className="ma-btn ma-btn--subtle" onClick={onCancel} disabled={busy}>Cancel</button>
-          <button className="ma-btn ma-btn--primary" onClick={onConfirm} disabled={busy}>{busy && <span className="ma-spinner" />}Seed workspace</button>
-        </div>
+    <section className="ma-card" aria-labelledby="fr-h">
+      <div className="ma-card__head"><h2 id="fr-h">Get started in three steps</h2></div>
+      <div className="ma-card__body">
+        <ol className="ma-checklist">
+          <li data-done={seeded}><span className="ma-checklist__n">{seeded ? <IconCheck /> : 1}</span><strong>Seed the demo workspace</strong>
+            <span className="ma-caption">Creates three Model Cards in Confluence and three linked Jira issues.{!seeded && <> <button className="ma-linkbtn" onClick={onSeed}>Seed now</button></>}</span></li>
+          <li><span className="ma-checklist__n">2</span><strong>Assign an issue to ModelAudit</strong>
+            <span className="ma-caption">Or open the issue and press Run diagnostics in the ModelAudit panel.</span></li>
+          <li><span className="ma-checklist__n">3</span><strong>Approve a fix</strong>
+            <span className="ma-caption">Subtasks, a label and a Model Card changelog row appear after you approve.</span></li>
+        </ol>
       </div>
-    </div>
+    </section>
   );
 }
 
@@ -171,29 +191,38 @@ export function ProjectControlRoom({ bridge }: { bridge: Bridge }) {
     }
     setSeeding(false);
   };
+  const closeCsv = useCallback(() => setCsvOpen(false), []);
+  const closeInspect = useCallback(() => setInspect(null), []);
+  const closeSeed = useCallback(() => !seeding && setSeedOpen(false), [seeding]);
 
   const s = ov?.summary;
+  const empty = ov && ov.models.length === 0;
   return (
     <main className="ma-page">
       <header className="ma-pagehead">
         <div className="ma-grow">
           <h1>ModelAudit</h1>
-          <div className="ma-muted">ML Drift &amp; Slice-Failure Diagnostics</div>
+          <p>Drift and failing-cohort forensics for every model with a Confluence Model Card. A human approves every fix.</p>
         </div>
         <div className="ma-row">
-          <button className="ma-btn" onClick={() => setCsvOpen(true)}><IconUpload />Upload CSV Check</button>
-          <button className="ma-btn ma-btn--primary" onClick={() => setSeedOpen(true)}><IconPlus />Seed Demo Workspace</button>
+          <button className="ma-btn" onClick={() => setCsvOpen(true)}><IconUpload />Upload CSV check</button>
+          <button className={`ma-btn ${empty ? 'ma-btn--primary' : ''}`} onClick={() => setSeedOpen(true)}><IconPlus />Seed demo workspace</button>
         </div>
       </header>
 
-      {err && <div className="ma-banner ma-banner--critical" role="alert" style={{ marginBottom: 16 }}><div className="ma-row"><IconAlert />{err}</div></div>}
+      {err && (
+        <div className="ma-banner ma-banner--critical" role="alert">
+          <div className="ma-row" style={{ flexWrap: 'nowrap', alignItems: 'flex-start' }}><IconAlert /><div className="ma-grow"><strong>Something went wrong</strong><p className="ma-muted">{err}</p></div>
+            <button className="ma-btn ma-btn--sm" onClick={() => void load()}>Try again</button></div>
+        </div>
+      )}
 
       {seed && (
-        <section className="ma-banner ma-banner--success" style={{ marginBottom: 24 }} aria-label="Seed result">
-          <div className="ma-row"><IconCheck /><strong>{seed.created ? 'Demo workspace ready' : 'Demo workspace already existed — nothing duplicated'}</strong>
+        <section className="ma-banner ma-banner--success" aria-label="Seed result" role="status">
+          <div className="ma-row"><IconCheck /><strong>{seed.created ? 'Demo workspace ready' : 'Demo workspace already existed. Nothing was duplicated.'}</strong>
             <button className="ma-btn ma-btn--subtle ma-btn--sm" style={{ marginLeft: 'auto' }} onClick={() => setSeed(null)}>Dismiss</button></div>
-          <p className="ma-muted" style={{ margin: '4px 0 8px' }}>Open a ticket and <strong>assign it to ModelAudit</strong> to start the workflow.</p>
-          <div className="ma-table-wrap"><table className="ma-table">
+          <p className="ma-muted">Open an issue and <strong>assign it to ModelAudit</strong> to start the workflow.</p>
+          <div className="ma-table-wrap" style={{ marginTop: 'var(--ds-space-100)' }}><table className="ma-table">
             <caption className="ma-sr">Seeded issues</caption>
             <thead><tr><th scope="col">Issue</th><th scope="col">Summary</th><th scope="col">Model Card</th></tr></thead>
             <tbody>{seed.issues.map((i) => (
@@ -204,30 +233,27 @@ export function ProjectControlRoom({ bridge }: { bridge: Bridge }) {
         </section>
       )}
 
-      <IntegrationsBar bridge={bridge} />
+      {(empty || (ov && !ov.seeded && ov.models.length < 2)) && <FirstRun seeded={!!ov?.seeded || !!seed} onSeed={() => setSeedOpen(true)} />}
 
-      <section className="ma-summary" aria-label="Fleet summary">
-        {[
-          ['Monitored models', s ? String(s.monitored) : '—'],
-          ['Active SLA breaches', s ? String(s.activeBreaches) : '—'],
-          ['Open drift tickets', s ? String(s.openDriftTickets) : '—'],
-          ['Mean fleet health', s?.meanHealth != null ? `${s.meanHealth}/100` : '—'],
-        ].map(([label, value]) => (
-          <div className="ma-kpi" style={{ display: 'block' }} key={label}>
-            <div className="ma-kpi__label">{label}</div>
-            <div className="ma-kpi__value">{value}</div>
+      {!empty && <dl className="ma-fleet" aria-label="Fleet summary">
+        <div><dt>Monitored models</dt><dd>{s ? s.monitored : <span className="ma-skel" style={{ width: 32, height: 24, display: 'inline-block' }} />}</dd></div>
+        <div><dt>Active SLA breaches</dt><dd className={s && s.activeBreaches > 0 ? 'is-bad' : ''}>{s ? s.activeBreaches : '—'}</dd></div>
+        <div><dt>Open drift tickets</dt><dd>{s ? s.openDriftTickets : '—'}</dd></div>
+        <div><dt>Mean fleet health</dt><dd>{s?.meanHealth != null ? <>{s.meanHealth}<small>/100</small></> : '—'}</dd></div>
+      </dl>}
+
+      <section className="ma-card" aria-labelledby="mm-h">
+        <div className="ma-card__head"><h2 id="mm-h">Monitored models</h2><span className="ma-caption">Discovered from Confluence pages titled “Model Card: name version”</span></div>
+        {!ov && !err && (
+          <div className="ma-card__body ma-stack" style={{ gap: 'var(--ds-space-150)' }} aria-busy="true" aria-label="Loading models">
+            {[0, 1, 2].map((i) => <span key={i} className="ma-skel" style={{ height: 36 }} />)}
           </div>
-        ))}
-      </section>
-
-      <section className="ma-card" aria-label="Monitored models">
-        <div className="ma-card__head"><h2>Monitored models</h2><span className="ma-caption">Discovered from Confluence Model Cards</span></div>
-        {!ov && !err && <div className="ma-card__body ma-muted" aria-busy="true">Loading models…</div>}
-        {ov && ov.models.length === 0 && (
+        )}
+        {empty && (
           <div className="ma-empty">
-            <h3>No Model Cards found</h3>
-            <p style={{ margin: '0 0 12px' }}>ModelAudit monitors models that have a Confluence page titled “Model Card: &lt;name&gt; &lt;version&gt;”.</p>
-            <button className="ma-btn ma-btn--primary" onClick={() => setSeedOpen(true)}><IconPlus />Seed Demo Workspace</button>
+            <span className="ma-empty__art"><IconPulse /></span>
+            <h3>No Model Cards found yet</h3>
+            <p>ModelAudit monitors every model that has a Confluence page titled “Model Card: &lt;name&gt; &lt;version&gt;”. Seed the demo workspace to create three.</p>
           </div>
         )}
         {ov && ov.models.length > 0 && (
@@ -235,29 +261,37 @@ export function ProjectControlRoom({ bridge }: { bridge: Bridge }) {
             <caption className="ma-sr">Monitored models</caption>
             <thead><tr>
               <th scope="col">Model</th><th scope="col">Health</th><th scope="col">Status</th>
-              <th scope="col">Last check</th><th scope="col">Open linked issues</th><th scope="col"><span className="ma-sr">Actions</span></th>
+              <th scope="col">Last check</th><th scope="col">Open issues</th><th scope="col"><span className="ma-sr">Actions</span></th>
             </tr></thead>
             <tbody>{ov.models.map((m) => (
               <tr key={m.pageId}>
-                <td><div style={{ fontWeight: 600 }}>{m.modelName} <span className="ma-pill">{m.modelVersion}</span></div>
+                <td><div className="ma-row" style={{ gap: 'var(--ds-space-075)', flexWrap: 'nowrap' }}><strong>{m.modelName}</strong><span className="ma-pill">{m.modelVersion}</span></div>
                   <div className="ma-caption"><ExternalLink href={m.url}>Model Card</ExternalLink>{m.sla.owner ? ` · ${m.sla.owner}` : ''}</div></td>
-                <td>{m.healthScore === null ? <span className="ma-muted">—</span> : (
-                  <span className="ma-row" style={{ gap: 8, flexWrap: 'nowrap' }}>
+                <td>{m.healthScore === null ? <span className="ma-muted">Not checked</span> : (
+                  <span className="ma-row" style={{ gap: 'var(--ds-space-100)', flexWrap: 'nowrap' }}>
                     <span className="ma-minibar" role="img" aria-label={`Health ${m.healthScore} of 100`}><span style={{ width: `${m.healthScore}%`, background: healthColor(m.healthScore) }} /></span>
                     <span className="num" style={{ fontWeight: 600 }}>{m.healthScore}</span></span>)}</td>
                 <td><StatusLozenge tone={severityTone(m.severity)}>{severityLabel(m.severity)}</StatusLozenge></td>
-                <td className="num ma-muted">{utcStamp(m.lastCheck)}</td>
-                <td>{m.openIssues.length === 0 ? <span className="ma-muted">None</span> : m.openIssues.map((i) => (
-                  <div key={i.key}><ExternalLink href={i.url}>{i.key}</ExternalLink> <span className="ma-caption">{i.summary.length > 56 ? `${i.summary.slice(0, 56)}…` : i.summary}</span></div>))}</td>
-                <td><button className="ma-btn ma-btn--sm" onClick={() => setInspect(m)}>Inspect</button></td>
+                <td className="num ma-muted" style={{ whiteSpace: 'nowrap' }}>{utcStamp(m.lastCheck)}</td>
+                <td style={{ minWidth: 180 }}>{m.openIssues.length === 0 ? <span className="ma-muted">None</span> : m.openIssues.map((i) => (
+                  <div key={i.key} className="ma-truncate" style={{ maxWidth: 320 }}><ExternalLink href={i.url}>{i.key}</ExternalLink> <span className="ma-caption">{i.summary}</span></div>))}</td>
+                <td style={{ textAlign: 'right' }}><button className="ma-btn ma-btn--sm" onClick={() => setInspect(m)} aria-label={`Inspect ${m.modelName}`}>Inspect</button></td>
               </tr>))}</tbody>
           </table></div>
         )}
       </section>
 
-      {seedOpen && <SeedDialog busy={seeding} onConfirm={doSeed} onCancel={() => setSeedOpen(false)} />}
-      {csvOpen && <CsvDrawer bridge={bridge} onClose={() => setCsvOpen(false)} />}
-      {inspect && <ModelDrawer bridge={bridge} model={inspect} onClose={() => setInspect(null)} />}
+      <IntegrationsBar bridge={bridge} />
+
+      <Modal open={seedOpen} title="Seed the demo workspace?" onClose={closeSeed} dismissable={!seeding}
+        footer={<>
+          <button className="ma-btn ma-btn--subtle" onClick={closeSeed} disabled={seeding}>Cancel</button>
+          <button className="ma-btn ma-btn--primary" onClick={doSeed} disabled={seeding}>{seeding && <span className="ma-spinner" />}Seed workspace</button>
+        </>}>
+        <p className="ma-muted" style={{ margin: 0 }}>This creates three Confluence Model Cards (FraudShield, ChurnGuard and CreditRank, with synthetic data) and three Jira issues in this project, each linked to its card. Running it again reuses what exists; nothing is duplicated.</p>
+      </Modal>
+      <CsvDrawer bridge={bridge} open={csvOpen} onClose={closeCsv} />
+      <ModelDrawer bridge={bridge} model={inspect} onClose={closeInspect} />
     </main>
   );
 }

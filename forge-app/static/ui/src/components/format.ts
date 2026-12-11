@@ -32,5 +32,8 @@ export function stateBadge(state: AgentState): { tone: Tone; label: string } {
   }
 }
 
-export const healthColor = (score: number) => (score >= 80 ? '#1f845a' : score >= 60 ? '#b38600' : '#c9372c');
-export const toneColor = (t: Tone) => ({ critical: '#c9372c', warning: '#b38600', success: '#1f845a', info: '#0c66e4', neutral: '#626f86' })[t];
+/** Token colours (resolve in light and dark). Use in `style`, never in SVG presentation attributes. */
+export const healthColor = (score: number) => (score >= 80 ? 'var(--ds-chart-success)' : score >= 60 ? 'var(--ds-chart-warning)' : 'var(--ds-chart-danger)');
+export const toneColor = (t: Tone) => ({ critical: 'var(--ds-icon-danger)', warning: 'var(--ds-icon-warning)', success: 'var(--ds-icon-success)', info: 'var(--ds-icon-brand)', neutral: 'var(--ds-icon-subtle)' })[t];
+/** Text-safe variant (4.5:1 on surfaces in both themes). */
+export const healthText = (score: number) => (score >= 80 ? 'var(--ds-text-success)' : score >= 60 ? 'var(--ds-text-warning)' : 'var(--ds-text-danger)');

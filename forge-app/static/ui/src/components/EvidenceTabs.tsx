@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import type { AuditEntry, DiagnosticReport } from '../../../../src/types/diagnostics';
 import type { Bridge } from '../api/forgeBridge';
 import { LedgerPanel } from './LedgerPanel';
@@ -6,27 +6,42 @@ import { AuditTimeline } from './AuditTimeline';
 import { DriftTable } from './DriftTable';
 import { SlaComplianceBar } from './SlaComplianceBar';
 import { SliceFailureChart } from './SliceFailureChart';
-import { healthColor, pct } from './format';
+import { healthText, pct } from './format';
 
 type Tab = 'slices' | 'drift' | 'sla';
 
 export function EvidenceTabs({ report, audit, bridge }: { report: DiagnosticReport; audit: AuditEntry[]; bridge?: Bridge }) {
   const [tab, setTab] = useState<Tab>('slices');
   const tabs: [Tab, string][] = [['slices', 'Failing slices'], ['drift', 'Feature drift'], ['sla', 'SLA & audit log']];
+  const refs = useRef<Record<string, HTMLButtonElement | null>>({});
+  const ink = useRef<HTMLSpanElement>(null);
+  // Sliding indicator: measured from the selected tab, animated with transform only (composited).
+  useLayoutEffect(() => {
+    const place = () => {
+      const el = refs.current[tab];
+      if (el && ink.current) ink.current.style.transform = `translateX(${el.offsetLeft}px) scaleX(${el.offsetWidth})`;
+    };
+    place();
+    window.addEventListener('resize', place);
+    return () => window.removeEventListener('resize', place);
+  }, [tab]);
+  const go = (t: Tab) => { setTab(t); refs.current[t]?.focus(); };
   const onKey = (e: React.KeyboardEvent) => {
     const i = tabs.findIndex(([t]) => t === tab);
-    if (e.key === 'ArrowRight') setTab(tabs[(i + 1) % tabs.length][0]);
-    if (e.key === 'ArrowLeft') setTab(tabs[(i + tabs.length - 1) % tabs.length][0]);
+    const next = e.key === 'ArrowRight' ? (i + 1) % tabs.length : e.key === 'ArrowLeft' ? (i + tabs.length - 1) % tabs.length
+      : e.key === 'Home' ? 0 : e.key === 'End' ? tabs.length - 1 : -1;
+    if (next >= 0) { e.preventDefault(); go(tabs[next][0]); }
   };
   return (
     <div>
       <div className="ma-tabs" role="tablist" aria-label="Evidence" onKeyDown={onKey}>
         {tabs.map(([id, label]) => (
-          <button key={id} role="tab" id={`tab-${id}`} aria-selected={tab === id} aria-controls={`panel-${id}`} tabIndex={tab === id ? 0 : -1}
+          <button key={id} ref={(el) => { refs.current[id] = el; }} role="tab" id={`tab-${id}`} aria-selected={tab === id} aria-controls={`panel-${id}`} tabIndex={tab === id ? 0 : -1}
             className="ma-tab" onClick={() => setTab(id)}>{label}</button>
         ))}
+        <span ref={ink} className="ma-tabs__ink" aria-hidden="true" />
       </div>
-      <div role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`} style={{ paddingTop: 16 }}>
+      <div key={tab} role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`} className="ma-tabpanel" tabIndex={0}>
         {tab === 'slices' && <SliceFailureChart slices={report.slices} />}
         {tab === 'drift' && <DriftTable drift={report.feature_drift} />}
         {tab === 'sla' && (
@@ -47,7 +62,7 @@ export function EvidenceTabs({ report, audit, bridge }: { report: DiagnosticRepo
                 <tbody>{report.health.pillars.map((p) => (
                   <tr key={p.name}>
                     <td style={{ fontWeight: 600 }}>{p.name}</td><td className="num">{p.weight}%</td>
-                    <td className="num" style={{ color: healthColor(p.score * 100) }}>{p.points.toFixed(1)}</td>
+                    <td className="num" style={{ color: healthText(p.score * 100), fontWeight: 600 }}>{p.points.toFixed(1)}</td>
                     <td className="num">{p.deduction > 0.05 ? `−${p.deduction.toFixed(1)}` : '0.0'}</td>
                     <td className="ma-muted">{p.detail}</td>
                   </tr>))}</tbody>

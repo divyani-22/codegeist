@@ -25,8 +25,8 @@ export function DriftTable({ drift }: { drift: FeatureDrift[] }) {
               <Fragment key={d.feature}>
                 <tr className={`is-expandable ${isOpen ? 'is-open' : ''}`} onClick={() => setOpen(isOpen ? null : d.feature)}>
                   <td>
-                    <button className="ma-linkbtn" aria-expanded={isOpen} onClick={(e) => { e.stopPropagation(); setOpen(isOpen ? null : d.feature); }}>
-                      <span style={{ display: 'inline-block', transform: isOpen ? 'rotate(90deg)' : 'none', marginRight: 4 }}><IconChevron /></span>
+                    <button className="ma-linkbtn" aria-expanded={isOpen} aria-controls={`drift-${d.feature}`} onClick={(e) => { e.stopPropagation(); setOpen(isOpen ? null : d.feature); }}>
+                      <span className="ma-chevron"><IconChevron /></span>
                       <span className="ma-mono">{d.feature}</span>
                     </button>
                   </td>
@@ -36,9 +36,9 @@ export function DriftTable({ drift }: { drift: FeatureDrift[] }) {
                   <td className="num">{d.null_delta === 0 ? '0.0 pts' : pctPts(d.null_delta)}</td>
                   <td><StatusLozenge tone={severityTone(d.status)}>{statusLabel(d.status)}</StatusLozenge></td>
                 </tr>
-                {isOpen && (
-                  <tr><td colSpan={6} style={{ padding: 0 }}>
-                    <div className="ma-expand">
+                {(
+                  <tr aria-hidden={!isOpen}><td colSpan={6} style={{ padding: 0, borderBottomWidth: isOpen ? undefined : 0 }}>
+                    <div className="ma-collapse" data-open={isOpen} id={`drift-${d.feature}`}><div><div className="ma-expand">
                       <Histogram d={d} />
                       <p className="ma-caption" style={{ margin: '8px 0 0' }}>
                         {d.kind === 'numeric'
@@ -46,7 +46,7 @@ export function DriftTable({ drift }: { drift: FeatureDrift[] }) {
                           : `Jensen–Shannon ${d.js_divergence?.toFixed(3)}${d.unseen_categories.length ? ` · unseen: ${d.unseen_categories.join(', ')}` : ''}`}
                         {` · null rate ${(d.null_rate_reference * 100).toFixed(1)}% → ${(d.null_rate_production * 100).toFixed(1)}%`}
                       </p>
-                    </div>
+                    </div></div></div>
                   </td></tr>
                 )}
               </Fragment>

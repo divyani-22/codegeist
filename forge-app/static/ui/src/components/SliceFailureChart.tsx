@@ -1,8 +1,8 @@
 import type { SliceFailure } from '../../../../src/types/diagnostics';
 import { pct } from './format';
 
-const BASE = '#8590a2';
-const PROD = '#c9372c';
+const BASE = 'var(--ds-chart-neutral)';
+const PROD = 'var(--ds-chart-danger)';
 
 export function SliceFailureChart({ slices }: { slices: SliceFailure[] }) {
   if (!slices.length) {
@@ -21,10 +21,10 @@ export function SliceFailureChart({ slices }: { slices: SliceFailure[] }) {
             <div className="ma-mono" style={{ marginBottom: 2, overflowWrap: 'anywhere' }}>{s.description}</div>
             <svg width="100%" height="34" role="img"
               aria-label={`${s.description}: error rate ${pct(s.baseline_error_rate)} baseline versus ${pct(s.error_rate)} in production`}>
-              <rect x="0" y="2" height="12" rx="2" fill={BASE} width={`${(s.baseline_error_rate / max) * 82}%`} />
-              <text x={`${(s.baseline_error_rate / max) * 82 + 1.5}%`} y="12" fontSize="11" fill="#44546f" style={{ fontVariantNumeric: 'tabular-nums' }}>{pct(s.baseline_error_rate)}</text>
-              <rect x="0" y="18" height="12" rx="2" fill={PROD} width={`${(s.error_rate / max) * 82}%`} />
-              <text x={`${(s.error_rate / max) * 82 + 1.5}%`} y="28" fontSize="11" fontWeight="600" fill="#ae2e24" style={{ fontVariantNumeric: 'tabular-nums' }}>{pct(s.error_rate)}</text>
+              <rect x="0" y="2" height="12" rx="2" style={{ fill: BASE }} width={`${(s.baseline_error_rate / max) * 82}%`} />
+              <text className="ma-chart-text" x={`${(s.baseline_error_rate / max) * 82 + 1.5}%`} y="12">{pct(s.baseline_error_rate)}</text>
+              <rect x="0" y="18" height="12" rx="2" style={{ fill: PROD }} width={`${(s.error_rate / max) * 82}%`} />
+              <text className="ma-chart-text ma-chart-text--bad" x={`${(s.error_rate / max) * 82 + 1.5}%`} y="28">{pct(s.error_rate)}</text>
             </svg>
           </div>
         ))}

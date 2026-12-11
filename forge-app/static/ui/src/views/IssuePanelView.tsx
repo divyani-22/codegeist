@@ -5,36 +5,45 @@ import { BlastRadius } from '../components/BlastRadius';
 import { AuditTimeline } from '../components/AuditTimeline';
 import { EvidenceTabs } from '../components/EvidenceTabs';
 import { ExternalLink } from '../components/ExternalLink';
-import { IconAlert, IconCheck, IconRefresh } from '../components/Icons';
-import { Kpis } from '../components/Kpis';
+import { IconAlert, IconCheck, IconChevron, IconPulse, IconRefresh } from '../components/Icons';
+import { LifecycleStepper } from '../components/LifecycleStepper';
 import { PrecedentCard } from '../components/PrecedentCard';
 import { RemediationBanner } from '../components/RemediationBanner';
 import { StatusLozenge } from '../components/StatusLozenge';
+import { Verdict, VerdictSkeleton } from '../components/Verdict';
 import { stateBadge } from '../components/format';
+
+const SLOW_MS = 8000; // past this, say why: the free backend may be waking up
 
 export function IssuePanelView({ bridge }: { bridge: Bridge }) {
   const [st, setSt] = useState<IssueState | null>(null);
   const [busy, setBusy] = useState(false);
+  const [slow, setSlow] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const alive = useRef(true);
 
   const run = useCallback(async <T,>(fn: () => Promise<T>): Promise<T | undefined> => {
+    setErr(null);
+    const t = window.setTimeout(() => alive.current && setSlow(true), SLOW_MS);
     try {
-      setErr(null);
       return await fn();
     } catch (e) {
       if (alive.current) setErr(e instanceof Error ? e.message : 'Something went wrong');
       return undefined;
+    } finally {
+      window.clearTimeout(t);
+      if (alive.current) setSlow(false);
     }
   }, []);
 
+  const load = useCallback(() => run(() => bridge.call<IssueState>('panel.getState')).then((s) => s && alive.current && setSt(s)), [bridge, run]);
   useEffect(() => {
     alive.current = true;
-    run(() => bridge.call<IssueState>('panel.getState')).then((s) => s && alive.current && setSt(s));
+    void load();
     return () => { alive.current = false; };
-  }, [bridge, run]);
+  }, [load]);
 
-  // Poll while the agent is working, so the panel reflects progress made via Rovo chat or comments too.
+  // Poll while the agent works, so progress made from Rovo chat or a Jira comment shows up here too.
   useEffect(() => {
     if (st?.state !== 'working') return;
     const t = setInterval(() => {
@@ -56,89 +65,118 @@ export function IssuePanelView({ bridge }: { bridge: Bridge }) {
     setBusy(false);
   };
 
-  if (!st && !err) return <div className="ma-section ma-muted" aria-busy="true">Loading ModelAudit…</div>;
-
   const state = st?.state ?? 'none';
   const badge = stateBadge(state);
   const report = st?.report ?? null;
-  const working = state === 'working';
+  const working = state === 'working' || (busy && !report);
+  const firstLoad = !st && !err;
 
   return (
-    <div className="ma-section ma-stack" style={{ gap: 14 }}>
-      <header className="ma-row" style={{ gap: 10 }}>
+    <div className="ma-section ma-stack" style={{ gap: 'var(--ds-space-200)' }} aria-busy={firstLoad || working}>
+      <header className="ma-row" style={{ gap: 'var(--ds-space-150)', alignItems: 'flex-start', flexWrap: 'nowrap' }}>
         <div className="ma-grow">
-          <div className="ma-row" style={{ gap: 8 }}>
-            <h2>{report ? report.model_name : 'ModelAudit'}</h2>
+          <div className="ma-row" style={{ gap: 'var(--ds-space-100)' }}>
+            <h2 className="ma-truncate">{report ? report.model_name : 'ModelAudit'}</h2>
             {report && <span className="ma-pill">{report.model_version}</span>}
-            <StatusLozenge tone={badge.tone}>{badge.label}</StatusLozenge>
+            {st && <StatusLozenge tone={badge.tone}>{badge.label}</StatusLozenge>}
           </div>
-          <div className="ma-caption" style={{ marginTop: 2 }}>
+          <div className="ma-caption" style={{ marginTop: 'var(--ds-space-025)' }}>
             {st?.modelCard?.url
               ? <>Model Card: <ExternalLink href={st.modelCard.url}>{(st.modelCard.title ?? 'Model Card').replace(/^Model Card:\s*/i, '')}</ExternalLink></>
-              : 'Assign this issue to ModelAudit, or run diagnostics here'}
+              : 'ML incident forensics for this issue'}
           </div>
         </div>
-        <button className="ma-btn ma-btn--subtle" onClick={diagnose} disabled={busy || working}>
-          {busy || working ? <span className="ma-spinner" /> : <IconRefresh />}
-          {report ? 'Refresh diagnostics' : 'Run diagnostics'}
-        </button>
+        {(report || state === 'failed') && (
+          <button className="ma-btn ma-btn--subtle" onClick={diagnose} disabled={busy || working} title="Run the analysis again on the latest data">
+            {busy || working ? <span className="ma-spinner" /> : <IconRefresh />}Re-run
+          </button>
+        )}
       </header>
 
-      {err && <div className="ma-banner ma-banner--critical" role="alert"><div className="ma-row"><IconAlert /><span>{err}</span></div></div>}
+      {st && state !== 'none' && <LifecycleStepper state={state} />}
 
-      {state === 'none' && !err && (
-        <div className="ma-card"><div className="ma-empty">
-          <h3>No diagnostics yet</h3>
-          <p style={{ margin: '0 0 12px' }}>ModelAudit compares production against the reference data and the thresholds on the linked Confluence Model Card, then asks you how to proceed.</p>
-          <button className="ma-btn ma-btn--primary" onClick={diagnose} disabled={busy}>{busy && <span className="ma-spinner" />}Run diagnostics</button>
-        </div></div>
+      {err && (
+        <div className="ma-banner ma-banner--critical" role="alert">
+          <div className="ma-row" style={{ flexWrap: 'nowrap', alignItems: 'flex-start' }}><IconAlert />
+            <div className="ma-grow"><strong>ModelAudit could not reach its analysis service</strong><p className="ma-muted">{err}</p></div>
+            <button className="ma-btn ma-btn--sm" onClick={() => void (st ? diagnose() : load())}>Try again</button>
+          </div>
+        </div>
+      )}
+
+      {slow && (
+        <div className="ma-banner ma-banner--info" role="status">
+          <strong>Waking up the analysis service</strong>
+          <p className="ma-muted">The first request after a quiet period can take about a minute. You can leave this panel; the result is saved on the issue.</p>
+        </div>
+      )}
+
+      {firstLoad && <VerdictSkeleton />}
+
+      {state === 'none' && !err && !busy && (
+        <div className="ma-card">
+          <div className="ma-empty">
+            <span className="ma-empty__art"><IconPulse /></span>
+            <h3>Find out why this model degraded</h3>
+            <p>ModelAudit reads the linked Confluence Model Card, compares production with the reference data, finds the failing cohort and asks you how to fix it. Nothing changes until you approve.</p>
+            <div className="ma-row" style={{ justifyContent: 'center', marginTop: 'var(--ds-space-100)' }}>
+              <button className="ma-btn ma-btn--primary" onClick={diagnose}>Run diagnostics</button>
+            </div>
+            <p className="ma-caption">Or assign this issue to <strong>ModelAudit</strong> in Jira.</p>
+          </div>
+        </div>
       )}
 
       {working && !report && (
-        <div className="ma-banner ma-banner--info" role="status">
-          <div className="ma-row"><span className="ma-spinner" /><strong>Analysing production data</strong></div>
-          <p className="ma-muted" style={{ margin: '4px 0 8px' }}>{st?.message || 'Reading the Model Card, testing feature drift and mining failing cohorts…'}</p>
-          <AuditTimeline entries={st?.audit ?? []} />
+        <div className="ma-stack" style={{ gap: 'var(--ds-space-150)' }} role="status" aria-live="polite">
+          <VerdictSkeleton />
+          <div className="ma-row ma-muted"><span className="ma-spinner" />{st?.message || 'Reading the Model Card, testing feature drift and mining failing cohorts…'}</div>
+          {(st?.audit?.length ?? 0) > 0 && <AuditTimeline entries={st!.audit} />}
         </div>
       )}
 
       {state === 'failed' && (
-        <div className="ma-banner ma-banner--critical" role="alert"><div className="ma-row"><IconAlert /><strong>Diagnostics failed</strong></div><p style={{ margin: '4px 0 0' }}>{st?.message}</p></div>
+        <div className="ma-banner ma-banner--critical" role="alert">
+          <div className="ma-row"><IconAlert /><strong>Diagnostics failed</strong></div>
+          <p>{st?.message || 'The analysis stopped before it produced a report.'} Use <strong>Re-run</strong> to try again.</p>
+        </div>
       )}
 
-      {report && <Kpis report={report} />}
+      {report && <Verdict key={`v-${report.report_id}`} report={report} />}
 
-      {state === 'input-required' && report && <RemediationBanner options={report.options} busy={busy} onApprove={approve} />}
+      {state === 'input-required' && report && <RemediationBanner key={`d-${report.report_id}`} options={report.options} busy={busy} onApprove={approve} healthy={report.severity === 'healthy'} />}
 
-      {working && report && (
-        <div className="ma-banner ma-banner--info" role="status"><div className="ma-row"><span className="ma-spinner" />Applying your decision…</div></div>
+      {state === 'working' && report && (
+        <div className="ma-banner ma-banner--info" role="status"><div className="ma-row"><span className="ma-spinner" /><strong>Applying your decision</strong></div>
+          <p className="ma-muted">Creating the Jira follow-ups and updating the Model Card changelog.</p></div>
       )}
 
       {state === 'completed' && st && (
-        <div className="ma-banner ma-banner--success">
+        <div className="ma-banner ma-banner--success" role="status">
           <div className="ma-row"><IconCheck /><strong>Remediation recorded</strong></div>
-          <ul style={{ margin: '6px 0 0', paddingLeft: 18 }}>
+          <ul style={{ margin: 'var(--ds-space-075) 0 0', paddingLeft: 'var(--ds-space-250)', display: 'grid', gap: 'var(--ds-space-025)' }}>
             {st.actions.map((a, i) => (
-              <li key={i} className={a.ok ? '' : 'ma-muted'}>{a.ok ? 'Done' : a.skipped ? 'Not applied' : 'Failed'}: {a.action}{a.detail ? <span className="ma-caption"> — {a.detail}</span> : null}</li>
+              <li key={i}><StatusLozenge tone={a.ok ? 'success' : a.skipped ? 'neutral' : 'critical'}>{a.ok ? 'Done' : a.skipped ? 'Not applied' : 'Failed'}</StatusLozenge> {a.action}{a.detail ? <span className="ma-caption"> · {a.detail}</span> : null}</li>
             ))}
           </ul>
         </div>
       )}
 
-      <details className="ma-card" style={{ padding: '8px 16px' }}>
-        <summary style={{ cursor: 'pointer', fontWeight: 600 }}>Other ways to run ModelAudit</summary>
-        <ul className="ma-muted" style={{ margin: '8px 0 4px', paddingLeft: 18 }}>
-          <li>This panel works on its own: run diagnostics above and approve Option A, B or C when asked. No Rovo setup is needed.</li>
-          <li>In Jira, assign this issue to <strong>@ModelAudit</strong> and reply “Proceed with Option B” in the conversation (needs Rovo).</li>
-          <li>In Rovo Studio or an IDE, connect the <strong>ModelAudit MCP</strong> server to call the diagnostics, SLA and ledger tools.</li>
-        </ul>
-      </details>
+      {report && <EvidenceTabs report={report} audit={st?.audit ?? []} bridge={bridge} />}
 
       {report && <PrecedentCard precedent={st?.precedent} />}
 
       {report && <BlastRadius bridge={bridge} owner={report.sla.owner} />}
 
-      {report && <EvidenceTabs report={report} audit={st?.audit ?? []} bridge={bridge} />}
+      <details className="ma-details">
+        <summary><span className="ma-chevron"><IconChevron /></span>Other ways to run ModelAudit</summary>
+        <ul>
+          <li>This panel works on its own: run diagnostics and approve an option. No Rovo setup is needed.</li>
+          <li>Assign the issue to <strong>ModelAudit</strong> and reply “Proceed with Option B” in the conversation (needs Rovo).</li>
+          <li>In Rovo Chat, ask <strong>ModelAudit Advisor</strong> to explain the evidence. It never changes anything.</li>
+          <li>Connect the <strong>ModelAudit MCP</strong> server from Rovo Studio to call the diagnostics, SLA and ledger tools.</li>
+        </ul>
+      </details>
     </div>
   );
 }

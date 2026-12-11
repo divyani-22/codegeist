@@ -17,7 +17,7 @@ export function SlaComplianceBar({ checks }: { checks: SlaCheck[] }) {
               <div className="ma-caption">Model Card: {c.comparator} {fmt(c, c.threshold)}</div>
             </div>
             <div className="ma-gauge" role="img" aria-label={`${c.name}: observed ${fmt(c, c.observed)}, threshold ${c.comparator} ${fmt(c, c.threshold)}`}>
-              <div className="ma-gauge__fill" style={{ width: `${w}%`, background: c.passed ? '#4bce97' : '#f87168' }} />
+              <div className="ma-gauge__fill" style={{ width: `${w}%`, background: c.passed ? 'var(--ds-chart-success)' : 'var(--ds-chart-danger)' }} />
               <div className="ma-gauge__mark" style={{ left: `calc(${mark}% - 1px)` }} />
             </div>
             <div className="ma-row" style={{ justifyContent: 'flex-end', gap: 8 }}>

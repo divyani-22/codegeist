@@ -28,8 +28,8 @@ export function IntegrationsBar({ bridge }: { bridge: Bridge }) {
 
   const probe = (ok: boolean | undefined) => (s ? (ok ? <StatusLozenge tone="success">Reachable</StatusLozenge> : <StatusLozenge tone="warning">Not reachable</StatusLozenge>) : <StatusLozenge tone="neutral">{failed ? 'Unknown' : 'Checking'}</StatusLozenge>);
   return (
-    <section className="ma-card" aria-label="Platform integrations status" style={{ marginBottom: 24 }}>
-      <div className="ma-card__head"><h2>Platform Integrations Status</h2><span className="ma-caption">Live checks run when this page loads</span></div>
+    <section className="ma-card" aria-label="Platform integrations status">
+      <div className="ma-card__head"><h2>Platform integrations</h2><span className="ma-caption">Live checks run when this page loads</span></div>
       <div className="ma-integrations">
         <div className="ma-integration">
           <div className="ma-label">Assignable Agent</div>
