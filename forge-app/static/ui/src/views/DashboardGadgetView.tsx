@@ -32,7 +32,13 @@ export function DashboardGadgetView({ bridge }: { bridge: Bridge }) {
     <div className="ma-gadget">
       <div className="ma-gadget__top">
         <div style={{ display: 'grid', justifyItems: 'center', gap: 2 }}>
-          {s?.meanHealth != null ? <HealthScoreRing score={s.meanHealth} size={56} /> : <span className="ma-skel" style={{ width: 56, height: 56, borderRadius: '50%' }} />}
+          {s?.meanHealth != null ? <HealthScoreRing score={s.meanHealth} size={56} />
+            : s ? (
+              <svg className="ma-ring" width={56} height={56} viewBox="0 0 56 56" role="img" aria-label="No health score yet">
+                <circle className="ma-ring__track" cx="28" cy="28" r="25" fill="none" strokeWidth="6" />
+                <text className="ma-ring__label" x="50%" y="50%" textAnchor="middle" dominantBaseline="central" fontSize="17" aria-hidden="true">—</text>
+              </svg>
+            ) : <span className="ma-skel" style={{ width: 56, height: 56, borderRadius: '50%' }} />}
           <span className="ma-caption">Mean health</span>
         </div>
         <dl className="ma-gadget__stats ma-grow">
