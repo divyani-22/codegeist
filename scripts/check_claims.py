@@ -1,0 +1,20 @@
+"""Fails if a number quoted in JUDGES.md differs from the committed benchmark results."""
+import json
+import re
+import sys
+from pathlib import Path
+
+root = Path(__file__).resolve().parent.parent
+res = json.loads((root / "agent-backend/benchmarks/results.json").read_text())
+expected = {
+    "faults_detected": f"{res['faults']['detected']}/{res['faults']['n']}",
+    "faults_localized": f"{res['faults']['localized']}/{res['faults']['n']}",
+    "false_alarms": f"{res['controls']['false_alarms']}/{res['controls']['n']}",
+}
+text = (root / "JUDGES.md").read_text()
+found = dict(re.findall(r"<!--claim:(\w+)-->(.*?)<!--/claim-->", text))
+bad = [f"{k}: JUDGES.md says {found.get(k)!r}, results.json says {v!r}" for k, v in expected.items() if found.get(k) != v]
+if bad:
+    print("\n".join(bad))
+    sys.exit(1)
+print("claims match benchmark results:", expected)

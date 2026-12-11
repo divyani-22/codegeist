@@ -10,6 +10,7 @@ jobs:
       - run: pip install -r agent-backend/requirements.txt
       - run: python -m pytest -q
         working-directory: agent-backend
+      - run: python scripts/check_claims.py
   forge-app:
     runs-on: ubuntu-latest
     steps:
