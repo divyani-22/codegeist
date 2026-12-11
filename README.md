@@ -173,11 +173,15 @@ Requirement: this manifest uses `rovo:agent.skills` and `rovo:skill.source`, whi
 ## Verify
 
 ```powershell
-cd agent-backend; .\.venv\Scripts\python -m pytest -q          # 54 tests
-cd forge-app; npm run build; npm test                          # tsc + node tests (parser, ledger, MCP router, Teamwork Graph)
+cd agent-backend; .\.venv\Scripts\python -m pytest -q       # statistics, protocol, receipts, benchmark guard
+cd agent-backend; .\.venv\Scripts\python -m benchmarks.engine_benchmark 30   # planted faults vs healthy controls (synthetic)
+cd forge-app; npm run build; npm test                          # tsc + node tests (ledger, CSV, MCP router, Teamwork Graph, replay guard)
 cd forge-app\static\ui; npm run build                          # tsc --noEmit + vite build
+python scripts\check_claims.py                                 # numbers in JUDGES.md must match the benchmark results
 cd forge-app; forge lint                                       # needs `forge login` + `forge register`
 ```
+
+Replay an evidence receipt against CSV files: `cd agent-backend; python -m app.ml.verify --help`. What each claim rests on is in [`CLAIMS.md`](CLAIMS.md).
 
 ## Troubleshooting
 
