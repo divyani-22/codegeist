@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import asyncio
 import io
+from dataclasses import asdict
 from typing import Optional
 
 import pandas as pd
@@ -130,6 +131,42 @@ async def csv_json_report(body: CsvJson, _: FitClaims = Depends(require_fit)):
     sla = SlaThresholds(min_precision=body.min_precision, max_psi=body.max_psi, max_null_rate=body.max_null_rate)
     try:
         return await run_in_threadpool(run_diagnostics, ref, prod, body.model_name, body.model_version, sla)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
+
+class VerifyFixBody(BaseModel):
+    reference: str = Field(max_length=MAX_CSV_BYTES)
+    production_before: str = Field(max_length=MAX_CSV_BYTES)
+    production_after: str = Field(max_length=MAX_CSV_BYTES)
+    model_name: str = Field("Uploaded model", max_length=80)
+    model_version: str = Field("custom", max_length=20)
+    min_precision: float = Field(0.90, ge=0, le=1)
+    max_psi: float = Field(0.20, ge=0)
+    max_null_rate: float = Field(0.02, ge=0, le=1)
+
+
+@api.post("/diagnostics/verify-fix")
+async def verify_fix(body: VerifyFixBody, _: FitClaims = Depends(require_fit)):
+    """Runs the same reference and thresholds against production data from before and after a fix and compares them."""
+    from .ml.verify_fix import compare_runs
+
+    try:
+        ref = pd.read_csv(io.StringIO(body.reference))
+        before = pd.read_csv(io.StringIO(body.production_before))
+        after = pd.read_csv(io.StringIO(body.production_after))
+    except Exception:
+        raise HTTPException(400, "could not parse CSV")
+    if ref.empty or before.empty or after.empty or len(ref.columns) > 200:
+        raise HTTPException(400, "empty or too wide CSV")
+    sla = SlaThresholds(min_precision=body.min_precision, max_psi=body.max_psi, max_null_rate=body.max_null_rate)
+
+    def run():
+        return compare_runs(run_diagnostics(ref, before, body.model_name, body.model_version, sla),
+                            run_diagnostics(ref, after, body.model_name, body.model_version, sla))
+
+    try:
+        return asdict(await run_in_threadpool(run))
     except ValueError as e:
         raise HTTPException(400, str(e))
 
