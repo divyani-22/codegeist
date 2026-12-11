@@ -62,3 +62,20 @@ def test_unparseable_time_column_is_ignored():
     prod = _frame(2000, 10, seed=6)
     prod["timestamp"] = "not a date"
     assert build_timeline(prod, 0.02, 0.9, 0.8, None) is None
+
+
+def test_demo_scenarios_have_a_real_onset():
+    from app.datasets.scenarios import SCENARIOS, load_scenario_data
+    got = {}
+    for sid, sc in SCENARIOS.items():
+        ref, prod = load_scenario_data(sid)
+        rep = run_diagnostics(ref, prod, sc.model_name, sc.model_version, sc.sla, sc.features, sc.slice_columns, sid)
+        got[sid] = rep.timeline
+    assert got["fraudshield"].onset.startswith("2026-11-30")   # release on day 7 of the window
+    assert got["churnguard"].onset.startswith("2026-11-29")    # price change on day 6
+    assert got["creditrank"].onset is None
+    fs = got["fraudshield"]
+    pre = [p.cohort_traffic_pct for p in fs.points[:7]]
+    post = [p.cohort_traffic_pct for p in fs.points[7:]]
+    assert max(pre) < 2 and min(post) > 5   # the failing cohort only exists after the release
+    assert fs.cohort == "os_version = Android 14 & zip_code = NULL"
