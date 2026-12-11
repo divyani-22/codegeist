@@ -293,11 +293,30 @@ class Orchestrator:
                 raise RpcError(UNSUPPORTED_OPERATION, f"task is {t.state.value}, not awaiting a decision")
             if decision not in {o["id"] for o in t.report["options"]}:
                 raise RpcError(INVALID_PARAMS, f"unknown decision {decision!r}")
+            stale = self._stale_reason(t, creds)
+            if stale:
+                self._audit(t, "system", f"Approval blocked: {stale}")
+                raise RpcError(UNSUPPORTED_OPERATION, f"{stale} Re-run the analysis, then approve again.")
             t.decision = decision
         self._audit(t, "human", f"{approver} approved “{decision}” via {via}")
         self._set(t, TaskState.WORKING, f"Executing approved option **{decision}**…")
         self._pool.submit(self._execute, t.id, decision, creds, approver)
         return t
+
+    def _stale_reason(self, t: TaskRecord, creds: Optional[Credentials]) -> Optional[str]:
+        """An approval is only valid for the thresholds it was analysed against. Re-reads the Model Card and compares.
+        If Confluence cannot be reached the check is skipped (recorded in the audit trail), so an outage never blocks a fix."""
+        client = self.client_factory(creds)
+        if not client or not t.report:
+            return None
+        try:
+            found: Optional[ModelCard] = client.find_model_card(t.report["model_name"])
+        except Exception as e:
+            self._audit(t, "system", f"Could not re-check the Model Card before approval ({type(e).__name__}); proceeding")
+            return None
+        if found and found.sla.model_dump() != t.report["sla"]:
+            return "The Model Card thresholds changed after this analysis was run."
+        return None
 
     def _execute(self, tid: str, decision: str, creds: Optional[Credentials], approver: str) -> None:
         t = self._tasks[tid]
