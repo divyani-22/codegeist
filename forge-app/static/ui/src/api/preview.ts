@@ -4,6 +4,7 @@ import type {
   AuditEntry, BlastRadiusView, DiagnosticReport, IntegrationStatus, LedgerViewResult, TamperDrillView, IssueState, MonitoredModel, ProjectOverview, RemediationId, SeedResult,
 } from '../../../../src/types/diagnostics';
 
+import selftestFixture from './fixtures/selftest.json';
 import { IS_REPLAY, shouldCallAgent } from './replay';
 
 const AGENT = (import.meta.env.VITE_AGENT_URL as string | undefined) ?? 'http://localhost:8000';
@@ -168,6 +169,15 @@ export async function previewInvoke<T>(name: string, payload: Record<string, unk
         modelCards: Object.values(reports).map((r) => ({ title: `Model Card: ${r.model_name} ${r.model_version}`, url: '#' })),
         issues: Object.entries(TICKETS).map(([k, v]) => ({ key: k, summary: v.summary, url: `?issue=${k}`, modelCardUrl: '#', scenario: v.scenario })),
       } as SeedResult as T;
+    }
+    case 'project.selftest': {
+      try {
+        if (!shouldCallAgent(IS_REPLAY)) {
+          const r = await fetch(`${AGENT}/api/selftest`, { signal: AbortSignal.timeout(20000) });
+          if (r.ok) return (await r.json()) as T;
+        }
+      } catch { /* agent not running: show the recorded benchmark */ }
+      return selftestFixture as unknown as T;
     }
     case 'project.scenarioReport':
       return (await liveReport(String(payload.id))) as T;

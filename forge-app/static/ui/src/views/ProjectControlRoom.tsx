@@ -2,6 +2,7 @@ import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import type { CsvRequest, DiagnosticReport, MonitoredModel, ProjectOverview, SeedResult } from '../../../../src/types/diagnostics';
 import type { Bridge } from '../api/forgeBridge';
 import { IntegrationsBar } from '../components/IntegrationsBar';
+import { SelfTestCard } from '../components/SelfTestCard';
 import { EvidenceTabs } from '../components/EvidenceTabs';
 import { ExternalLink, setPreviewMode } from '../components/ExternalLink';
 import { IconAlert, IconCheck, IconFile, IconPlus, IconPulse, IconUpload } from '../components/Icons';
@@ -280,6 +281,8 @@ export function ProjectControlRoom({ bridge }: { bridge: Bridge }) {
           </table></div>
         )}
       </section>
+
+      <SelfTestCard bridge={bridge} />
 
       <IntegrationsBar bridge={bridge} />
 
