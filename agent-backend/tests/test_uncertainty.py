@@ -38,3 +38,24 @@ def test_pipeline_attaches_confidence_and_it_does_not_change_the_severity():
     rep = run_diagnostics(ref, prod, "M", "1")
     assert rep.confidence is not None and rep.confidence.verdict == "confirmed"
     assert rep.severity in ("warning", "critical")
+
+
+def test_each_side_gets_its_own_precision_interval_that_contains_the_point_estimate():
+    ref, prod = _frame(8000, 0.95, seed=11), _frame(8000, 0.80, seed=12)
+    c = precision_drop_confidence(ref, prod)
+    for ci, df in ((c.reference_precision_ci, ref), (c.production_precision_ci, prod)):
+        pp = df[df.y_pred == 1]
+        point = pp.y_true.mean()
+        assert ci is not None and ci[0] <= point <= ci[1]
+        assert 0 < ci[1] - ci[0] < 0.05
+
+
+def test_smaller_samples_give_wider_intervals():
+    wide = precision_drop_confidence(_frame(400, 0.9, seed=13), _frame(400, 0.9, seed=14)).production_precision_ci
+    narrow = precision_drop_confidence(_frame(20000, 0.9, seed=13), _frame(20000, 0.9, seed=14)).production_precision_ci
+    assert (wide[1] - wide[0]) > 3 * (narrow[1] - narrow[0])
+
+
+def test_no_interval_when_data_is_insufficient():
+    c = precision_drop_confidence(_frame(60, 0.9, seed=15), _frame(60, 0.9, seed=16))
+    assert c.verdict == "insufficient_data" and c.production_precision_ci is None and c.reference_precision_ci is None
