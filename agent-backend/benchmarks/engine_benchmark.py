@@ -113,6 +113,9 @@ if __name__ == "__main__":
     n = int(sys.argv[1]) if len(sys.argv) > 1 else 25
     res = run(n)
     Path(__file__).with_name("results.json").write_text(json.dumps(res, indent=2) + "\n")
+    ui_fixture = Path(__file__).resolve().parents[2] / "forge-app/static/ui/src/api/fixtures/selftest.json"
+    if ui_fixture.parent.exists():  # keep the replay's recorded self-test identical to this run
+        ui_fixture.write_text(json.dumps(res, indent=2) + "\n")
     f, c = res["faults"], res["controls"]
     print(f"{'kind':26}{'n':>4}{'flagged':>9}{'localized':>11}")
     for k, d in res["by_kind"].items():

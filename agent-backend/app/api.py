@@ -1,6 +1,7 @@
 """REST endpoints used by the Forge app (Custom UI via resolver -> invokeRemote). All require a FIT."""
 from __future__ import annotations
 
+import asyncio
 import io
 from typing import Optional
 
@@ -53,6 +54,20 @@ def _state(orch: Orchestrator, key: str) -> dict:
 def scenarios(_: FitClaims = Depends(require_fit)):
     return [{"id": s.id, "modelName": s.model_name, "modelVersion": s.model_version, "description": s.description,
              "sla": s.sla.model_dump()} for s in SCENARIOS.values()]
+
+
+@api.get("/selftest")
+async def selftest(trials: int = 3, _: FitClaims = Depends(require_fit)):
+    """Detector self-test: plants known faults in synthetic data and reports what the engine actually catches."""
+    import time
+
+    from benchmarks.engine_benchmark import run as run_benchmark
+
+    n = max(1, min(trials, 5))  # capped: this runs the real engine and must stay cheap on a free tier
+    t0 = time.perf_counter()
+    result = await asyncio.to_thread(run_benchmark, n)
+    result["seconds"] = round(time.perf_counter() - t0, 2)
+    return result
 
 
 @api.post("/diagnostics/scenario/{scenario_id}")
