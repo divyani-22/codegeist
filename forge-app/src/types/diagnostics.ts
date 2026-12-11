@@ -122,6 +122,16 @@ export interface Timeline {
   onset: string | null;
 }
 
+export interface Receipt {
+  schema_version: number;
+  engine: string;
+  reference_sha256: string;
+  production_sha256: string;
+  thresholds: SlaThresholds;
+  result_sha256: string;
+  receipt_sha256: string;
+}
+
 export interface DiagnosticReport {
   report_id: string;
   scenario_id: string | null;
@@ -147,6 +157,7 @@ export interface DiagnosticReport {
   options: RemediationOption[];
   markdown: string;
   timeline: Timeline | null;
+  receipt: Receipt | null;
 }
 
 // ------------------------------------------------------------------ app-level (not in Pydantic report)

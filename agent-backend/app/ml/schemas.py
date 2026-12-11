@@ -122,6 +122,17 @@ class Timeline(BaseModel):
     onset: Optional[str] = Field(default=None, description="First bucket of a sustained error-rate increase (3 sigma, 2 buckets in a row)")
 
 
+class Receipt(BaseModel):
+    """Content-addressed fingerprint of one run's inputs, thresholds and results (see app/ml/receipt.py)."""
+    schema_version: int
+    engine: str
+    reference_sha256: str
+    production_sha256: str
+    thresholds: SlaThresholds
+    result_sha256: str
+    receipt_sha256: str
+
+
 class DiagnosticReport(BaseModel):
     report_id: str
     scenario_id: Optional[str] = None
@@ -147,3 +158,4 @@ class DiagnosticReport(BaseModel):
     options: list[RemediationOption]
     markdown: str = ""
     timeline: Optional[Timeline] = None
+    receipt: Optional[Receipt] = None

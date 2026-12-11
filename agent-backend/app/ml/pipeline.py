@@ -10,7 +10,7 @@ import pandas as pd
 from .drift_engine import analyze_features, expected_calibration_error, performance_metrics
 from .health_scorer import score_health
 from .report_formatter import build_options, render_markdown, short_cause
-from .schemas import DiagnosticReport, SlaCheck, SlaThresholds
+from .schemas import DiagnosticReport, Receipt, SlaCheck, SlaThresholds
 from .slice_miner import mine_slices
 from .timeline import TIME_COLUMNS, build_timeline
 
@@ -94,7 +94,7 @@ def run_diagnostics(
 
     timeline = build_timeline(prod, ref_m.error_rate, ref_m.precision, sla.min_precision, slices[0] if slices else None, TARGET, PRED)
     options = build_options(model_name, model_version, sla, health, slices, breaches)
-    return DiagnosticReport(
+    report = DiagnosticReport(
         report_id=uuid.uuid4().hex[:12], scenario_id=scenario_id, model_name=model_name, model_version=model_version,
         generated_at=datetime.now(timezone.utc).isoformat(timespec="seconds"),
         n_reference=len(ref), n_production=len(prod), reference_metrics=ref_m, production_metrics=prod_m,
@@ -104,3 +104,6 @@ def run_diagnostics(
         timeline=timeline,
         markdown=render_markdown(model_name, model_version, headline, ref_m, prod_m, health, checks, drift, slices, options),
     )
+    from .receipt import build_receipt  # local import: receipt.py replays run_diagnostics
+    report.receipt = Receipt(**build_receipt(ref, prod, report, sla))
+    return report
