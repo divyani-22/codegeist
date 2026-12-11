@@ -122,6 +122,8 @@ export interface Timeline {
   onset: string | null;
 }
 
+export type IncidentKind = 'none' | 'data_shift_only' | 'performance_regression_only' | 'data_and_performance';
+
 export interface Confidence {
   verdict: 'confirmed' | 'not_confirmed' | 'insufficient_data';
   reference_predicted_positives: number;
@@ -167,6 +169,7 @@ export interface DiagnosticReport {
   timeline: Timeline | null;
   receipt: Receipt | null;
   confidence: Confidence | null;
+  incident_kind: IncidentKind;
 }
 
 // ------------------------------------------------------------------ app-level (not in Pydantic report)

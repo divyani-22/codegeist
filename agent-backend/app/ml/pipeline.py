@@ -95,6 +95,10 @@ def run_diagnostics(
 
     timeline = build_timeline(prod, ref_m.error_rate, ref_m.precision, sla.min_precision, slices[0] if slices else None, TARGET, PRED)
     confidence = precision_drop_confidence(ref, prod)
+    drifted = any(d.status != "healthy" for d in drift)
+    perf_bad = not checks[0].passed  # the Precision SLA check
+    incident_kind = ("data_and_performance" if drifted and perf_bad else "data_shift_only" if drifted
+                     else "performance_regression_only" if perf_bad else "none")
     options = build_options(model_name, model_version, sla, health, slices, breaches)
     report = DiagnosticReport(
         report_id=uuid.uuid4().hex[:12], scenario_id=scenario_id, model_name=model_name, model_version=model_version,
@@ -103,7 +107,7 @@ def run_diagnostics(
         precision_drop_pct=round(drop, 2), severity=severity, health=health, feature_drift=drift, slices=slices,
         sla=sla, sla_checks=checks, sla_breaches=breaches, root_cause=cause, root_cause_short=short,
         impacted_traffic_pct=round(impacted, 2), headline=headline, options=options,
-        timeline=timeline, confidence=confidence,
+        timeline=timeline, confidence=confidence, incident_kind=incident_kind,
         markdown=render_markdown(model_name, model_version, headline, ref_m, prod_m, health, checks, drift, slices, options),
     )
     from .receipt import build_receipt  # local import: receipt.py replays run_diagnostics

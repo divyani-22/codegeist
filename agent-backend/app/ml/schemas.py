@@ -122,6 +122,9 @@ class Timeline(BaseModel):
     onset: Optional[str] = Field(default=None, description="First bucket of a sustained error-rate increase (3 sigma, 2 buckets in a row)")
 
 
+IncidentKind = Literal["none", "data_shift_only", "performance_regression_only", "data_and_performance"]
+
+
 class Confidence(BaseModel):
     """Is the observed precision drop distinguishable from sampling noise? (95% bootstrap interval, in points)"""
     verdict: Literal["confirmed", "not_confirmed", "insufficient_data"]
@@ -169,3 +172,4 @@ class DiagnosticReport(BaseModel):
     timeline: Optional[Timeline] = None
     receipt: Optional[Receipt] = None
     confidence: Optional[Confidence] = None
+    incident_kind: IncidentKind = "none"
