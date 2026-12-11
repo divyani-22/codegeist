@@ -367,3 +367,25 @@ code, .ma-mono { font-family: var(--ds-font-family-code); font-size: 0.75rem; }
 .ma-pillar__value { text-align: right; font-weight: var(--ds-font-weight-semibold); }
 @media (max-width: 480px) { .ma-pillar { grid-template-columns: 1fr 5rem; } .ma-pillar__track { grid-column: 1 / -1; grid-row: 2; } }
 @media (prefers-reduced-motion: reduce) { .ma-conc__seg, .ma-rank__bar, .ma-pillar__kept { animation: none; } .ma-rank__row { transition: none; } }
+
+/* ---- Timeline ------------------------------------------------------------ */
+.ma-tl__legend { display: flex; flex-wrap: wrap; gap: var(--ds-space-200); }
+.ma-tl__legend span { display: inline-flex; align-items: center; gap: 6px; }
+.ma-tl__sw { display: inline-block; width: 18px; height: 0; border-top: 2px solid var(--ds-chart-brand); }
+.ma-tl__sw--ref { border-top: 2px dashed var(--ds-icon-subtle); }
+.ma-tl__sw--sla { border-top: 2px dashed var(--ds-chart-danger); }
+.ma-tl__readout { min-height: 1.5em; font: var(--ds-font-body-small); color: var(--ds-text); }
+.ma-tl__grid { stroke: var(--ds-border); stroke-width: 1; }
+.ma-tl__ref { stroke: var(--ds-icon-subtle); stroke-width: 1.5; stroke-dasharray: 4 4; }
+.ma-tl__sla { stroke: var(--ds-chart-danger); stroke-width: 1.5; stroke-dasharray: 4 4; }
+.ma-tl__after { fill: var(--ds-background-danger); opacity: .55; }
+.ma-tl__onset { stroke: var(--ds-border-danger); stroke-width: 2; }
+.ma-tl__line { fill: none; stroke: var(--ds-chart-brand); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; stroke-dasharray: 1; stroke-dashoffset: 0; animation: ma-draw var(--ds-duration-xxlong) var(--ds-easing-out-expo) backwards; }
+@keyframes ma-draw { from { stroke-dashoffset: 1; } }
+.ma-tl__dot { fill: var(--ds-surface-raised); stroke: var(--ds-chart-brand); stroke-width: 2; transition: r var(--ds-duration-fast) var(--ds-easing-out-practical); }
+.ma-tl__dot.is-bad { stroke: var(--ds-chart-danger); fill: var(--ds-chart-danger); }
+.ma-tl__share { fill: var(--ds-chart-danger); }
+.ma-tl__hit { fill: transparent; cursor: crosshair; outline: none; }
+.ma-tl__hit:focus-visible { stroke: var(--ds-border-focused); stroke-width: 2; fill: var(--ds-background-neutral-subtle-hovered); }
+@media (prefers-reduced-motion: reduce) { .ma-tl__line { animation: none; } .ma-tl__dot { transition: none; } }
+.ma-viz { min-width: 0; max-width: 100%; }
