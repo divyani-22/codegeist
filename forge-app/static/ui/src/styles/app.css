@@ -397,3 +397,4 @@ code, .ma-mono { font-family: var(--ds-font-family-code); font-size: 0.75rem; }
 .ma-receipt > div { background: var(--ds-background-neutral-subtle); border-radius: var(--ds-radius-medium); padding: var(--ds-space-100) var(--ds-space-150); min-width: 0; }
 .ma-receipt dt { font: var(--ds-font-body-small); color: var(--ds-text-subtlest); }
 .ma-receipt dd { margin: var(--ds-space-025) 0 0; overflow-wrap: anywhere; }
+.ma-confidence { grid-column: 1 / -1; font: var(--ds-font-body-small); }

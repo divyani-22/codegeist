@@ -44,6 +44,15 @@ export function Verdict({ report, compact = false }: { report: DiagnosticReport;
           <dd>{breaches === 0 ? 'All passed' : `${breaches} of ${checks} breached`}</dd>
         </div>
       </dl>
+      {report.confidence && !compact && (
+        <p className="ma-verdict__line ma-confidence" role="note">
+          {report.confidence.verdict === 'insufficient_data'
+            ? `Not enough data for a verdict on the precision drop. ${report.confidence.reason ?? ''}`
+            : report.confidence.drop_ci_pp
+              ? `Precision drop, 95% interval: ${report.confidence.drop_ci_pp[0].toFixed(1)} to ${report.confidence.drop_ci_pp[1].toFixed(1)} points. ${report.confidence.verdict === 'confirmed' ? 'Distinguishable from sampling noise.' : 'Could be sampling noise.'}`
+              : ''}
+        </p>
+      )}
     </section>
   );
 }
