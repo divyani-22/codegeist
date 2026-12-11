@@ -50,8 +50,13 @@ try {
   foreach ($t in @("git", "node", "npm")) {
     if (-not (Have $t)) { Fail "$t not found. Install it first (Node 22 LTS from https://nodejs.org)."; throw "missing $t" }
   }
-  $nodeMajor = [int]((node -v).TrimStart("v").Split(".")[0])
-  if ($nodeMajor -ne 22) { Warn "Node $(node -v) found. Forge CLI 16.1.0 needs Node 22.23.4+ (or 24.22.1+). Install the latest Node 22 LTS from https://nodejs.org if forge misbehaves." } else { Ok "Node $(node -v)" }
+  $nodeVer = [version](node -v).TrimStart("v")
+  $nodeOk = ($nodeVer.Major -eq 22 -and $nodeVer -ge [version]"22.23.4") -or ($nodeVer.Major -eq 24 -and $nodeVer -ge [version]"24.22.1") -or ($nodeVer.Major -ge 26)
+  if (-not $nodeOk) {
+    Fail "Node $nodeVer is not supported by Forge CLI 16.1.0 (needs 22.23.4+ or 24.22.1+). Install the latest Node 22 LTS, open a NEW terminal, check 'node -v', then re-run."
+    throw "unsupported Node version"
+  }
+  Ok "Node v$nodeVer"
 
   $py = $null
   foreach ($c in @("py", "python", "python3")) { if (Have $c) { $py = $c; break } }
