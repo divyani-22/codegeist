@@ -14,6 +14,8 @@ Tiers: **tested** (an automated test in this repo covers it), **seen-in-preview*
 | The precision-drop interval confirms real drops and refuses a verdict on too little data | tested | `agent-backend/tests/test_uncertainty.py` |
 | Incidents are labelled data shift, performance regression, both or neither | tested | `agent-backend/tests/test_incident_kind.py` |
 | The TypeScript report types match the Python schemas | tested | `agent-backend/tests/test_schema_parity.py` |
+| SKILL.md lists exactly the MCP tools the manifest exposes, and says no external-agent transcript exists | tested | `agent-backend/tests/test_skill_doc.py` |
+| MCP diagnostics include the precision-drop interval and incident kind | tested | `forge-app/test/mcpRouter.test.ts` |
 | The audit ledger detects changed, removed or reordered entries; the tamper drill never mutates stored data | tested | `forge-app/test/auditLedger.test.ts` |
 | Ledger CSV export neutralises spreadsheet formulas | tested | `forge-app/test/csvExport.test.ts` |
 | The public replay build makes no agent calls and labels itself as recorded samples | tested | `forge-app/test/replay.test.ts` |
