@@ -22,7 +22,7 @@ Tiers: **tested** (an automated test in this repo covers it), **seen-in-preview*
 | PRIVACY.md explains every Forge scope in the manifest; SECURITY.md has a reporting path and known limits | tested | `agent-backend/tests/test_policy_docs.py` |
 | The verify-the-fix request is validated (required files, 4 MB combined cap, clamped names and thresholds) | tested | `forge-app/test/verifyFixRequest.test.ts` |
 | Every agent call in the preview is guarded, so the replay build makes none | tested | `forge-app/test/replay.test.ts` |
-| A security workflow runs CodeQL and dependency audits (workflow structure only; not yet observed running on GitHub) | tested | `agent-backend/tests/test_security_workflow.py` |
+| A security workflow runs CodeQL and dependency audits (the test checks workflow structure; the workflow was observed completing successfully on GitHub for commit a1aab90) | tested | `agent-backend/tests/test_security_workflow.py` |
 | The health score equals the sum of its five listed pillars, including on extreme inputs | tested | `agent-backend/tests/test_health_breakdown.py` |
 | The audit ledger detects changed, removed or reordered entries; the tamper drill never mutates stored data | tested | `forge-app/test/auditLedger.test.ts` |
 | Ledger CSV export neutralises spreadsheet formulas | tested | `forge-app/test/csvExport.test.ts` |
@@ -30,8 +30,8 @@ Tiers: **tested** (an automated test in this repo covers it), **seen-in-preview*
 | The agent verifies Forge Invocation Tokens and rejects bad ones | tested | `agent-backend/tests/test_fit_verifier.py` |
 | The A2A task lifecycle runs working, input-required, completed | tested | `agent-backend/tests/test_a2a_lifecycle.py` |
 | The UI renders the verdict, evidence tabs, tamper drill and receipt in light and dark | seen-in-preview | `forge-app/static/ui/src/components/Verdict.tsx` |
-| An axe-core scan (WCAG 2.x A/AA, best-practice) of the issue panel (every tab), project page and gadget, light and dark, in the replay build reports no violations except page-level landmark rules the Jira host supplies; a planted violation makes it fail. Script: `npm run a11y` in `forge-app/static/ui`; the CI step is not yet observed running on GitHub, and the CSV drawer is not covered by the script | seen-in-preview | `forge-app/static/ui/scripts/a11y.mjs` |
+| An axe-core scan (WCAG 2.x A/AA, best-practice) of the issue panel (every tab), project page and gadget, light and dark, in the replay build reports no violations except page-level landmark rules the Jira host supplies; a planted violation makes it fail. Script: `npm run a11y` in `forge-app/static/ui`; the CI job (which runs it) completed successfully on GitHub for commit a1aab90, and the CSV drawer is not covered by the script | seen-in-preview | `forge-app/static/ui/scripts/a11y.mjs` |
 | The ledger CSV download works inside the Jira iframe | needs-deployed-site | `forge-app/static/ui/src/components/LedgerPanel.tsx` |
 | The assignable agent, MCP tools and panels work on a real Jira site | needs-deployed-site | `forge-app/manifest.yml` |
-| A hosted public replay | planned | `.github/workflows/replay.yml` |
+| A hosted public replay: the workflow builds the site on GitHub; publishing needs GitHub Pages enabled by a repo admin, which has not been done | planned | `.github/workflows/replay.yml` |
 | A demo video and a Marketplace listing | planned | `SUBMISSION.md` |
