@@ -170,9 +170,24 @@ export async function previewInvoke<T>(name: string, payload: Record<string, unk
         issues: Object.entries(TICKETS).map(([k, v]) => ({ key: k, summary: v.summary, url: `?issue=${k}`, modelCardUrl: '#', scenario: v.scenario })),
       } as SeedResult as T;
     }
+    case 'project.verifyFix': {
+      if (shouldCallAgent(IS_REPLAY)) {
+        try {
+          const r = await fetch(`${AGENT}/api/diagnostics/verify-fix`, {
+            method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload), signal: AbortSignal.timeout(30000),
+          });
+          if (r.ok) return (await r.json()) as T;
+          throw new Error(((await r.json()) as { detail?: string }).detail ?? `Agent returned ${r.status}`);
+        } catch (e) {
+          if (e instanceof TypeError || e instanceof DOMException) throw new Error('Verifying a fix needs the local agent: run `npm run dev:agent` (see README).');
+          throw e;
+        }
+      }
+      throw new Error('Verifying a fix is not available in the public replay. Run ModelAudit locally or install it in Jira (see README).');
+    }
     case 'project.selftest': {
       try {
-        if (!shouldCallAgent(IS_REPLAY)) {
+        if (shouldCallAgent(IS_REPLAY)) {
           const r = await fetch(`${AGENT}/api/selftest`, { signal: AbortSignal.timeout(20000) });
           if (r.ok) return (await r.json()) as T;
         }
