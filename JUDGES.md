@@ -50,6 +50,10 @@ Reproduce: `cd agent-backend && python -m benchmarks.engine_benchmark 30`.
 - The backend runs on a free tier and can cold-start; the local preview does not depend on it.
 - No demo video and no Marketplace listing exist yet.
 
+## Privacy and security
+
+[`PRIVACY.md`](PRIVACY.md) lists what data goes where and why each Forge scope exists; [`SECURITY.md`](SECURITY.md) lists the controls in place and the known limits. [`SKILL.md`](SKILL.md) documents the read-only MCP tools.
+
 ## Claims
 
 [`CLAIMS.md`](CLAIMS.md) lists every claim with how it was checked (tested, seen in preview, needs a deployed site, or planned). A test fails if a "tested" claim does not point at a real test file.
