@@ -145,7 +145,7 @@ def decision(key: str, body: DecisionBody, request: Request, claims: FitClaims =
     if not t:
         raise HTTPException(404, "no analysis for this issue")
     creds = creds_from(request, claims)
-    approver = claims.principal or "unknown user"
+    approver = "a Jira user"  # never show the raw account id
     if creds:
         try:
             approver = orch.client_factory(creds).myself()
