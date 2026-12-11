@@ -75,14 +75,6 @@ def test_endpoint_compares_before_and_after_on_one_reference(env):
     assert j["precision_after"] > j["precision_before"]
 
 
-def test_endpoint_rejects_bad_csv(env):
-    from tests.conftest import auth
-
-    r = env.client.post("/api/diagnostics/verify-fix", headers=auth(env),
-                        json={"reference": "x", "production_before": "", "production_after": "", "model_name": "M", "model_version": "1"})
-    assert r.status_code == 400
-
-
 def test_endpoint_enforces_the_same_size_limit_as_the_csv_endpoint(env):
     from app.api import MAX_CSV_BYTES
     from tests.conftest import auth

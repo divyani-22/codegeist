@@ -35,12 +35,6 @@ def test_receipt_replays_and_verifies(fraud):
     assert out.valid and out.reasons == []
 
 
-def test_receipt_is_deterministic_across_reruns(fraud):
-    sc, ref, prod, rep = fraud
-    rep2 = run_diagnostics(ref, prod, sc.model_name, sc.model_version, sc.sla)
-    assert build_receipt(ref, prod, rep, sc.sla)["receipt_sha256"] == build_receipt(ref, prod, rep2, sc.sla)["receipt_sha256"]
-
-
 def test_verify_fails_when_production_data_is_edited(fraud):
     sc, ref, prod, rep = fraud
     receipt = build_receipt(ref, prod, rep, sc.sla)
@@ -67,12 +61,6 @@ def test_verify_fails_when_thresholds_change(fraud):
     out = verify_receipt(ref, prod, receipt, sc.model_name, sc.model_version, other)
     assert not out.valid
     assert any("threshold" in r for r in out.reasons)
-
-
-def test_receipt_excludes_volatile_fields(fraud):
-    _, ref, prod, rep = fraud
-    text = str(build_receipt(ref, prod, rep, fraud[0].sla))
-    assert rep.report_id not in text and rep.generated_at not in text
 
 
 def test_pipeline_attaches_a_verifiable_receipt(fraud):

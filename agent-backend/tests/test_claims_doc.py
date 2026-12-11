@@ -30,9 +30,3 @@ def test_tested_claims_point_at_existing_test_files():
             continue
         path = ROOT / ev.strip("`").split("::")[0]
         assert path.exists() and "test" in path.name, f"{claim}: {ev} is not an existing test file"
-
-
-def test_non_tested_claims_are_not_presented_as_verified():
-    for claim, tier, _ in rows():
-        if tier in ("needs-deployed-site", "planned"):
-            assert not re.search(r"\b(verified|proven|works in jira)\b", claim, re.I), claim

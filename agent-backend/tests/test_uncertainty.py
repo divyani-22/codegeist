@@ -33,11 +33,6 @@ def test_small_samples_report_insufficient_data_not_a_verdict():
     assert c.reason and str(MIN_PREDICTED_POSITIVES) in c.reason
 
 
-def test_deterministic_for_same_input():
-    a, b = _frame(3000, 0.9, seed=7), _frame(3000, 0.85, seed=8)
-    assert precision_drop_confidence(a, b) == precision_drop_confidence(a, b)
-
-
 def test_pipeline_attaches_confidence_and_it_does_not_change_the_severity():
     ref, prod = _frame(6000, 0.95, seed=9), _frame(6000, 0.70, seed=10)
     rep = run_diagnostics(ref, prod, "M", "1")

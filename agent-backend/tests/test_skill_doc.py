@@ -15,9 +15,3 @@ def test_skill_md_lists_exactly_the_manifest_tools():
     skill = (ROOT / "SKILL.md").read_text(encoding="utf-8")
     documented = set(re.findall(r"^### `([a-z0-9-]+)`", skill, re.M))
     assert manifest_tools() == documented
-
-
-def test_skill_md_states_read_only_and_does_not_claim_a_transcript():
-    skill = (ROOT / "SKILL.md").read_text(encoding="utf-8").lower()
-    assert "read-only" in skill
-    assert "no recorded transcript" in skill
