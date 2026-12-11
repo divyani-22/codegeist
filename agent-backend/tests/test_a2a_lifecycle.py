@@ -122,6 +122,8 @@ def test_healthy_model_does_not_raise_false_alarm(env):
     assert "healthy" in text and "Accept and monitor** (recommended)" in text.replace("Option C — ", "")
     report = env.orch.get(task["id"]).report
     assert report["severity"] == "healthy" and report["sla_breaches"] == 0
+    rollback = next(o for o in report["options"] if o["id"] == "rollback")
+    assert rollback["title"].startswith("Precautionary rollback")  # never "Emergency" when nothing is breached
 
 
 def test_unknown_model_fails_with_guidance(env):

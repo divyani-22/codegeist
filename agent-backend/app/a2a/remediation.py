@@ -76,7 +76,8 @@ def execute_option(
     step("Attach diagnostic report", lambda: client.attach_markdown(
         issue_key, f"modelaudit-{report.model_name.lower()}-{report.report_id}.md", report.markdown))
     if model_card_page_id:
-        event = {"rollback": "Incident rollback", "patch_retrain": "Remediation planned", "monitor": "SLA exception"}[option.id]
+        event = {"rollback": "Incident rollback" if report.sla_breaches else "Precautionary rollback",
+                 "patch_retrain": "Remediation planned", "monitor": "SLA exception" if report.sla_breaches else "Monitoring confirmed"}[option.id]
         step("Append Confluence Model Card changelog", lambda: client.append_changelog(
             model_card_page_id, _entry(event, f"{option.title}. Root cause: {report.root_cause}", approver)))
     else:

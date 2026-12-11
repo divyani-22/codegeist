@@ -41,8 +41,10 @@ def build_options(
     ]
     return [
         RemediationOption(
-            id="rollback", title=f"Emergency rollback to {prev}",
-            summary=f"Revert {model} {version} → {prev} immediately. Fastest containment; discards any {version} improvements.",
+            id="rollback", title=f"{'Precautionary' if breaches == 0 else 'Emergency'} rollback to {prev}",
+            summary=(f"Revert {model} {version} → {prev}. No SLA breach was found, so this is precautionary and discards any {version} improvements."
+                     if breaches == 0 else
+                     f"Revert {model} {version} → {prev} immediately. Fastest containment; discards any {version} improvements."),
             risk="medium", recommended=rec == "rollback",
             subtasks=[f"Rollback {model} {version} → {prev}"], label="ml-rollback-approved",
         ),
