@@ -321,3 +321,12 @@ export interface SelfTestResult {
   /** Present for a live run; absent for the recorded benchmark shown in the replay. */
   seconds?: number;
 }
+
+export interface FixComparison {
+  verdict: 'verified_fixed' | 'improved_not_fixed' | 'not_fixed' | 'not_comparable' | 'inconclusive';
+  precision_before: number;
+  precision_after: number;
+  breaches_before: number;
+  breaches_after: number;
+  reasons: string[];
+}

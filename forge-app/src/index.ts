@@ -1,5 +1,6 @@
 import Resolver from '@forge/resolver';
 import { kvs } from '@forge/kvs';
+import { parseVerifyFixRequest } from './services/verifyFixRequest';
 import { backend, BackendError, type ModelCardPayload } from './services/backendClient';
 import { getIssue, findOpenIssuesForModel, listProjectIssueKeys } from './services/jiraService';
 import { matchCard, searchModelCards, type ModelCardPage } from './services/confluenceService';
@@ -7,7 +8,7 @@ import { ledgerDrill, ledgerView, recordFromState } from './services/auditLedger
 import { getOrganizationalBlastRadius, twgConnectivity } from './services/teamworkGraphService';
 import { getSeedRecord, seedDemoWorkspace } from './services/seederService';
 import type {
-  CsvRequest, DiagnosticReport, IssueState, MonitoredModel, ProjectOverview, RemediationId, SeedResult, SelfTestResult,
+  CsvRequest, DiagnosticReport, IssueState, MonitoredModel, ProjectOverview, RemediationId, SeedResult, SelfTestResult, FixComparison,
 } from './types/diagnostics';
 
 const resolver = new Resolver();
@@ -151,6 +152,16 @@ resolver.define('project.scenarioReport', async (req): Promise<DiagnosticReport>
   if (!Object.values(SCENARIO_BY_NAME).includes(id)) throw new Error('Unknown scenario');
   try {
     return await cachedScenarioReport(id);
+  } catch (e) {
+    return friendly(e);
+  }
+});
+
+/** Verify-the-fix: same reference and thresholds, production data from before and after a remediation. */
+resolver.define('project.verifyFix', async (req): Promise<FixComparison> => {
+  const body = parseVerifyFixRequest(req.payload as Record<string, unknown>);
+  try {
+    return await backend.verifyFix(body);
   } catch (e) {
     return friendly(e);
   }
