@@ -16,6 +16,7 @@ Tiers: **tested** (an automated test in this repo covers it), **seen-in-preview*
 | The TypeScript report types match the Python schemas | tested | `agent-backend/tests/test_schema_parity.py` |
 | SKILL.md lists exactly the MCP tools the manifest exposes, and says no external-agent transcript exists | tested | `agent-backend/tests/test_skill_doc.py` |
 | MCP diagnostics include the precision-drop interval and incident kind | tested | `forge-app/test/mcpRouter.test.ts` |
+| An approval is refused if the Model Card thresholds changed after the analysis, and nothing is written to Jira or Confluence | tested | `agent-backend/tests/test_stale_approval.py` |
 | The audit ledger detects changed, removed or reordered entries; the tamper drill never mutates stored data | tested | `forge-app/test/auditLedger.test.ts` |
 | Ledger CSV export neutralises spreadsheet formulas | tested | `forge-app/test/csvExport.test.ts` |
 | The public replay build makes no agent calls and labels itself as recorded samples | tested | `forge-app/test/replay.test.ts` |
