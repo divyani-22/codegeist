@@ -20,4 +20,4 @@ Open a private security advisory on this repository's GitHub Security tab, or, i
 - No independent penetration test or third-party audit has been done.
 - The demo agent runs on a free hosting tier; treat it as a demo host, not a hardened production service.
 - Behaviour inside a real Jira site (permissions, the iframe sandbox, downloads) is not yet verified; see `CLAIMS.md`.
-- No dependency-vulnerability scanning is wired into CI yet.
+- Dependency scanning: a CI workflow runs CodeQL (Python, JavaScript/TypeScript) and `pip-audit` (clean at the time of writing, blocking). `npm audit` currently reports moderate and high findings in the Forge SDK's transitive dependencies (`@forge/bridge`, `@forge/api`, `@forge/kvs`: 9 in the app, 12 in the UI at the time of writing). Fixing them needs major SDK upgrades that are not verified here, so they are reported but not blocking. The workflow has not been observed running on GitHub yet.
