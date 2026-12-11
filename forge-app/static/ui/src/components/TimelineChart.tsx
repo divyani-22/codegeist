@@ -105,7 +105,7 @@ export function TimelineChart({ timeline: tl }: { timeline: Timeline }) {
             <text key={p.bucket} className="ma-chart-text" x={x(i)} y={H - 4} textAnchor="middle">{p.label}</text>
           ))}
           {pts.map((p, i) => (
-            <rect key={p.bucket} className="ma-tl__hit" x={PAD.l + step * i} y={PAD.t} width={step} height={ih} tabIndex={0}
+            <rect key={p.bucket} className="ma-tl__hit" x={PAD.l + step * i} y={PAD.t} width={step} height={ih} tabIndex={0} role="img"
               aria-label={`${p.label}: ${p.n === 0 ? 'no rows' : `precision ${p.precision === null ? 'not available, too few rows' : p.precision.toFixed(3)}, ${p.n} rows, error rate ${pct(p.error_rate)}`}`}
               onMouseEnter={() => setActive(i)} onFocus={() => setActive(i)} onBlur={() => setActive(null)} />
           ))}
