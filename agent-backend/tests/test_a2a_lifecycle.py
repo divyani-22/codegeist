@@ -112,7 +112,8 @@ def test_ambiguous_reply_keeps_input_required(env):
     poll(env, task["id"], "TASK_STATE_INPUT_REQUIRED")
     out = rpc(env, "SendMessage", {"message": user_msg("hmm what do you think?", task_id=task["id"])})["result"]["task"]
     assert out["status"]["state"] == "TASK_STATE_INPUT_REQUIRED"
-    assert env.fake.calls == []
+    # no remediation writes (saving the restart-safe copy on the issue is bookkeeping, not an action)
+    assert [c for c in env.fake.calls if c[0] not in ("set_property", "get_property")] == []
 
 
 def test_healthy_model_does_not_raise_false_alarm(env):

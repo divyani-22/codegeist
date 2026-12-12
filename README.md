@@ -104,7 +104,7 @@ The order matters: the Forge app ID is needed by the backend, and the backend UR
    * **Render:** New + → Blueprint → this repo (`render.yaml`). Set `FORGE_APP_ID` and `PUBLIC_BASE_URL` (your `https://….onrender.com`).
    * **Railway:** New project → this repo → root directory `agent-backend` (uses the `Dockerfile`). Variables: `ENVIRONMENT=production`, `FORGE_APP_ID`, `PUBLIC_BASE_URL`.
    * Check `https://<your-url>/health` and `/.well-known/agent-card.json`.
-   * Use an always-on instance; a sleeping free instance makes Jira's first call time out. Task state is in memory by default (set `DATA_DIR` to a persistent disk to keep it across restarts).
+   * Use an always-on instance; a sleeping free instance makes Jira's first call time out. Task state is in memory, plus a copy of every waiting or finished task on its Jira issue (issue property `modelaudit.task`), so a restart or a sleeping free instance does not lose a task waiting for approval. `DATA_DIR` on a persistent disk is optional extra safety.
 4. **Build the UI, point the app at the backend, deploy, install on Jira *and* Confluence:**
    ```powershell
    cd forge-app\static\ui; npm install; npm run build; cd ..\..
@@ -182,7 +182,7 @@ cd forge-app; forge lint                                       # needs `forge lo
 | Agent finishes but Jira/Confluence writes say *Not applied* | User/system token not forwarded: redeploy and `forge install --upgrade` so the `auth` block takes effect |
 | Seeder: `Create Model Card failed (410)` | Old code using the retired Confluence v1 create endpoint: pull the latest, `forge deploy`, then `forge install --upgrade` for both products |
 | ModelAudit tab never finishes loading; browser console says `Handshake timeout` and the Network tab shows the `*.cdn.prod.atlassian-dev.net` request failing | Your DNS or network blocks Forge's CDN (some ISP resolvers answer `Query refused`). Check with `nslookup <that host>`; switch to a public resolver such as `1.1.1.1` |
-| Agent session stays on *Thinking* | Free Render instance asleep (open `/health` first), or an old session from before a deploy (tasks are in memory): unassign and reassign the agent |
+| Agent session stays on *Thinking* | Free Render instance asleep (open `/health` first), or the restart happened while the analysis itself was running (only waiting and finished tasks are saved on the issue): unassign and reassign the agent |
 | Reply "Proceed with Option B" gives *could not identify a monitored model* | Backend older than the "resume waiting task" fix: redeploy the backend |
 | Seeder: "no permission to add pages in any space" | Ask a space admin for *Add pages*, or create a space |
 | Confluence calls fail with 401/403 | Installed on Confluence? `forge install --product confluence`, then `--upgrade` after scope changes |

@@ -61,6 +61,17 @@ class FakeClient:
     def add_comment(self, key, *lines): self.calls.append(("comment", lines[0]))
     def attach_markdown(self, key, name, content): self.calls.append(("attach", name))
     def append_changelog(self, page, html): self.calls.append(("changelog", page, html))
+    # Jira issue entity properties (the restart-safe task copy). Shared dict so a "restarted" orchestrator sees it.
+    def get_issue_property(self, key, prop):
+        self.calls.append(("get_property", key)); return self.properties.get((key, prop))
+    def set_issue_property(self, key, prop, value):
+        self.calls.append(("set_property", key)); self.properties[(key, prop)] = value
+
+    @property
+    def properties(self):
+        if not hasattr(self, "_props"):
+            self._props = {}
+        return self._props
 
 
 @pytest.fixture

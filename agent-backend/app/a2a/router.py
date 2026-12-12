@@ -84,6 +84,20 @@ def _err(rid: Any, code: int, message: str, data: Any = None) -> dict:
     return {"jsonrpc": "2.0", "id": rid, "error": e}
 
 
+def _issue_key(orch: Orchestrator, msg: dict, creds: Optional[Credentials]) -> Optional[str]:
+    """The Jira issue a message is about: its key, or its numeric id resolved through Jira."""
+    from .models import find_issue_id, find_issue_key, message_data
+    ctx = message_data(msg).get("jira")
+    key = (ctx.get("issueKey") if isinstance(ctx, dict) else None) or find_issue_key(msg)
+    if not key and creds and (iid := find_issue_id(msg)):
+        try:
+            client = orch.client_factory(creds)
+            key = client.issue_key_for_id(iid) if client else None
+        except Exception:
+            log.warning("could not resolve issue id to a key")
+    return key if isinstance(key, str) else None
+
+
 def handle(orch: Orchestrator, req: JsonRpcRequest, creds: Optional[Credentials], claims: FitClaims) -> dict:
     kind = METHOD_ALIASES.get(req.method)
     if kind is None:
@@ -102,7 +116,13 @@ def handle(orch: Orchestrator, req: JsonRpcRequest, creds: Optional[Credentials]
             raise RpcError(INVALID_PARAMS, "params.message with at least one part is required")
         existing = orch._tasks.get(msg.get("taskId")) if msg.get("taskId") else None
         if msg.get("taskId") and not existing:
-            orch.get(msg["taskId"])  # raises TaskNotFound
+            # Unknown task id: after a restart, rebuild it from the copy saved on its Jira issue, if the message
+            # names the issue. Otherwise raise TaskNotFound as before.
+            restored = orch.restore(_issue_key(orch, msg, creds), creds)
+            if restored and restored.id == msg["taskId"]:
+                existing = restored
+            else:
+                orch.get(msg["taskId"])  # raises TaskNotFound
         if not existing and msg.get("contextId"):  # follow-up in the same conversation without taskId
             existing = next((t for t in orch._tasks.values()
                              if t.context_id == msg["contextId"] and t.state == TaskState.INPUT_REQUIRED), None)
@@ -112,7 +132,9 @@ def handle(orch: Orchestrator, req: JsonRpcRequest, creds: Optional[Credentials]
             from .models import find_issue_key, message_data, message_text
             from .remediation import parse_decision
             if parse_decision(message_text(msg), message_data(msg)):
-                key = find_issue_key(msg)
+                key = _issue_key(orch, msg, creds)
+                if key:
+                    orch.restore(key, creds)  # the waiting task may only be on the Jira issue after a restart
                 waiting = [t for t in orch._tasks.values()
                            if t.state == TaskState.INPUT_REQUIRED and (not key or t.issue_key == key)]
                 if waiting:

@@ -247,7 +247,7 @@ Do these only after section 6 is mostly green, in this order. Items marked **(pa
 
 ### 7.1 Make the demo reliable (highest priority)
 - Keep the backend awake from the start of judging until results: either a paid always-on Render instance, or a free monitor (for example UptimeRobot) pinging `https://modelaudit-agent.onrender.com/health` every 5 minutes. Turn it on shortly before judging to stay inside Render's free monthly hours. The free plan sleeps and the first call takes about 50 seconds.
-- Render free also has a **disk that is wiped on every restart**. The backend saves tasks to `tasks.json` in `DATA_DIR`, but that only survives restarts on a paid disk or an external database. If you want it persistent, add a Render persistent disk and set `DATA_DIR`. Otherwise accept that a restart loses in-flight tasks.
+- Render free also has a **disk that is wiped on every restart**. The backend saves tasks to `tasks.json` in `DATA_DIR`, but that only survives restarts on a paid disk or an external database. Since Dec 12 the backend also saves every waiting or finished task on its Jira issue (issue property `modelaudit.task`) and rebuilds it after a restart when the panel, a panel approval or a chat reply for that issue arrives. Still lost: a task that was mid-analysis at the restart, and a Jira `GetTask` poll that names only a task id the restarted server has never seen. A Render persistent disk with `DATA_DIR` is now optional.
 - Add a friendly "waking up, about a minute" message in the UI when the first backend call is slow.
 
 ### 7.2 `app.rovo` manifest field (deadline: 5 Jan 2027)
