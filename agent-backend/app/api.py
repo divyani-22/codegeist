@@ -16,6 +16,7 @@ from .a2a.router import creds_from, get_orchestrator
 from .atlassian.client import ISSUE_KEY
 from .auth.fit_verifier import FitClaims, require_fit
 from .datasets.scenarios import SCENARIOS, find_version, load_scenario_data
+from .ml.badge import build_property
 from .ml.csvio import read_csv_text
 from .ml.pipeline import run_diagnostics
 from .ml.schemas import SlaThresholds
@@ -174,6 +175,15 @@ async def verify_fix(body: VerifyFixBody, _: FitClaims = Depends(require_fit)):
 @api.get("/issues/{key}/state")
 def issue_state(key: str, _: FitClaims = Depends(require_fit), orch: Orchestrator = Depends(get_orchestrator)):
     return _state(orch, _key(key))
+
+
+@api.get("/models/{name}/badge")
+def model_badge(name: str, _: FitClaims = Depends(require_fit), orch: Orchestrator = Depends(get_orchestrator)):
+    """Latest analysed incident for a model, in the same flat shape as the Jira issue property (feeds the Confluence byline)."""
+    t = orch.latest_for_model(name[:80])
+    if not t:
+        return {"found": False}
+    return {"found": True, "issueKey": t.issue_key, "property": build_property(t.report, t.state.value, t.decision)}
 
 
 @api.post("/issues/{key}/diagnose")

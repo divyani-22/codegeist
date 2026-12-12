@@ -41,6 +41,7 @@ class FakeClient:
     """Records every Atlassian write the agent attempts."""
     def __init__(self, sla=None):
         self.calls, self.sla, self.n = [], sla, 0
+        self.props = []  # issue-property writes are metadata, kept apart from remediation writes in `calls`
 
     def myself(self): return "Dana Engineer"
     def get_issue(self, key):
@@ -61,6 +62,7 @@ class FakeClient:
     def add_comment(self, key, *lines): self.calls.append(("comment", lines[0]))
     def attach_markdown(self, key, name, content): self.calls.append(("attach", name))
     def append_changelog(self, page, html): self.calls.append(("changelog", page, html))
+    def set_issue_property(self, key, name, value): self.props.append((key, name, value))
 
 
 @pytest.fixture

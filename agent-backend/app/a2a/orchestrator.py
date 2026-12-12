@@ -12,6 +12,7 @@ from typing import Any, Callable, Optional
 from ..atlassian.client import ISSUE_KEY, AtlassianClient, AtlassianError, Credentials, ModelCard
 from ..config import Settings
 from ..datasets.scenarios import find_scenario, find_version, load_scenario_data
+from ..ml.badge import PROPERTY_KEY, build_property
 from ..ml.pipeline import run_diagnostics
 from ..ml.schemas import DiagnosticReport, SlaThresholds
 from .models import (
@@ -118,6 +119,21 @@ class Orchestrator:
     # -------------------------------------------------------------- helpers
     def _audit(self, t: TaskRecord, actor: str, event: str) -> None:
         t.audit.append({"ts": now(), "actor": actor, "event": event})
+
+    def _publish_property(self, t: TaskRecord, client: Any) -> None:
+        """Best effort: mirror a one-line summary onto the Jira issue so it is searchable. Never fails the task."""
+        if not (client and t.issue_key and t.report):
+            return
+        try:
+            client.set_issue_property(t.issue_key, PROPERTY_KEY, build_property(t.report, t.state.value, t.decision))
+        except Exception as e:
+            self._audit(t, "system", f"Could not set the Jira issue property ({type(e).__name__})")
+
+    def latest_for_model(self, model_name: str) -> Optional[TaskRecord]:
+        """Most recently updated analysed task for a model name (case-insensitive), or None."""
+        want = (model_name or "").strip().lower()
+        hits = [t for t in self._tasks.values() if t.report and str(t.report.get("model_name", "")).lower() == want]
+        return max(hits, key=lambda t: t.updated, default=None)
 
     def _set(self, t: TaskRecord, state: TaskState, text: str, artifacts: Optional[list[dict]] = None,
              meta: Optional[dict] = None) -> None:
@@ -254,6 +270,7 @@ class Orchestrator:
                    "description": "Drift, cohort and SLA analysis", "parts": [text_part(report.markdown)]}
             self._set(t, TaskState.INPUT_REQUIRED, self._prompt(report, t.precedent), [art],
                       {"modelaudit": {"options": [o.id for o in report.options], "healthScore": report.health.score}})
+            self._publish_property(t, client)
         except Exception as e:  # never leave a task stuck in `working`
             log.exception("diagnostics failed")
             self._audit(t, "system", f"Diagnostics failed: {type(e).__name__}")
@@ -335,6 +352,7 @@ class Orchestrator:
                 return self._set(t, TaskState.FAILED, f"Option **{option.title}** was approved but every action failed:\n{summary}")
             self._audit(t, "system", "Task completed")
             self._set(t, TaskState.COMPLETED, f"**{option.title}** approved by {approver}.\n\n{summary}")
+            self._publish_property(t, client)
         except Exception as e:
             log.exception("execution failed")
             self._set(t, TaskState.FAILED, f"Remediation failed: {e}")

@@ -1,4 +1,5 @@
 import { invokeRemote } from '@forge/api';
+import type { BadgeResponse } from '../byline/bylineCore';
 import type {
   CsvRequest, DiagnosticReport, IssueState, RemediationId, ScenarioInfo, SelfTestResult, FixComparison, SlaThresholds,
 } from '../types/diagnostics';
@@ -41,6 +42,7 @@ export interface ModelCardPayload {
 }
 
 export const backend = {
+  modelBadge: (name: string) => call<BadgeResponse>(`/api/models/${enc(name)}/badge`, 'GET'),
   verifyFix: (req: unknown) => call<FixComparison>('/api/diagnostics/verify-fix', 'POST', req),
   selfTest: () => call<SelfTestResult>('/api/selftest', 'GET'),
   scenarios: () => call<ScenarioInfo[]>('/api/scenarios', 'GET'),

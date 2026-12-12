@@ -1,6 +1,7 @@
 """Minimal Jira / Confluence REST client using the token Forge forwards to the remote."""
 from __future__ import annotations
 
+import json
 import re
 from dataclasses import dataclass
 from typing import Any, Optional
@@ -84,6 +85,14 @@ class AtlassianClient:
             raise AtlassianError(f"label not allowed: {bad}")
         self._req("PUT", f"{self.c.jira}/rest/api/3/issue/{self.check_key(key)}",
                   json={"update": {"labels": [{"add": l} for l in labels]}})
+
+    def set_issue_property(self, key: str, name: str, value: dict) -> None:
+        """Stores a small JSON value under an issue property (searchable in JQL once the manifest indexes its paths)."""
+        if not re.fullmatch(r"[A-Za-z0-9._-]{1,255}", name or ""):
+            raise AtlassianError(f"invalid property name: {name!r}")
+        if len(json.dumps(value)) > 4000:
+            raise AtlassianError("issue property value too large")
+        self._req("PUT", f"{self.c.jira}/rest/api/3/issue/{self.check_key(key)}/properties/{name}", json=value)
 
     def add_comment(self, key: str, *lines: str) -> None:
         self._req("POST", f"{self.c.jira}/rest/api/3/issue/{self.check_key(key)}/comment", json={"body": adf_paragraphs(*lines)})

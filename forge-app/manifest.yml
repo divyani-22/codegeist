@@ -79,6 +79,33 @@ modules:
       edit:
         resource: modelaudit-ui
 
+  # Makes the issue property `modelaudit` (written by the agent after each analysis) searchable in JQL, for example
+  #   modelAuditSeverity = critical AND modelAuditHealth < 60
+  # Keep these paths in step with agent-backend/app/ml/badge.py (a test enforces it).
+  jira:entityProperty:
+    - key: modelaudit-issue-property
+      propertyKey: modelaudit
+      entityType: issue
+      values:
+        - { path: severity, type: string, searchAlias: modelAuditSeverity }
+        - { path: healthScore, type: number, searchAlias: modelAuditHealth }
+        - { path: slaBreaches, type: number, searchAlias: modelAuditBreaches }
+        - { path: incidentKind, type: string, searchAlias: modelAuditIncidentKind }
+        - { path: model, type: text, searchAlias: modelAuditModel }
+        - { path: state, type: string, searchAlias: modelAuditState }
+
+  # Byline under every Confluence page title; the dynamic function keeps it neutral unless the page is a Model Card.
+  confluence:contentBylineItem:
+    - key: modelaudit-model-card-byline
+      title: ModelAudit
+      tooltip: Latest ModelAudit result for this model
+      icon: resource:agent-resources;icons/modelaudit.svg
+      resource: modelaudit-ui
+      resolver:
+        function: resolver
+      dynamicProperties:
+        function: byline-props
+
   # CI gate: GET <trigger-url>?issue=MI-3 answers 200 ship / 409 block. The generated trigger URL is the credential:
   # create it with `forge webtrigger create`, keep it in your CI secrets, never commit it.
   webtrigger:
@@ -170,6 +197,8 @@ modules:
       handler: mcpActions.verifyAuditLedger
     - key: ship-gate
       handler: gateTrigger.gate
+    - key: byline-props
+      handler: bylineProps.props
 
 resources:
   - key: modelaudit-ui

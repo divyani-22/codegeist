@@ -30,7 +30,7 @@ Forge storage entries stay until the app is uninstalled or the entries are delet
 | Scope | Used for |
 |---|---|
 | `read:jira-work` | Reading the incident issue and finding earlier incidents about the same model |
-| `write:jira-work` | After approval: creating subtasks, adding labels, comments and the diagnostic attachment |
+| `write:jira-work` | After approval: creating subtasks, adding labels, comments and the diagnostic attachment. After each analysis: one small `modelaudit` issue property (severity, health score, SLA breaches, model name, state, one-line cause) so the issue is searchable in JQL |
 | `read:jira-user` | Showing who approved a decision and recommending reviewers |
 | `read:confluence-content.all` | Reading Model Card pages and related postmortems |
 | `write:confluence-content` | After approval: appending a row to the Model Card changelog |

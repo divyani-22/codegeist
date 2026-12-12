@@ -187,6 +187,10 @@ Replay an evidence receipt against CSV files: `cd agent-backend; python -m app.m
 
 `python -m app.ml.gate --ref reference.csv --prod candidate.csv --name MyModel --version v2` runs the same engine against Model Card limits and exits 0 (ship), 1 (block) or 2 (inputs could not be analysed, never a silent pass). It can write a JSON result, a Markdown summary for the GitHub Actions job page, and an evidence receipt that `python -m app.ml.verify` replays. See `docs/ci-gate.example.yml`. This runs offline from a clone; it is not packaged or published anywhere.
 
+### Searchable in Jira and visible in Confluence
+
+After each analysis the agent writes a small issue property, `modelaudit` (severity, health score, SLA breaches, incident kind, model, state, decision, a one-line cause), and the manifest indexes six of its fields so JQL can search them, for example `modelAuditSeverity = critical AND modelAuditHealth < 60` or `modelAuditState = "input-required"`. A Confluence byline on Model Card pages shows `ModelAudit: critical 41/100` from the latest analysis of that model; on other pages it stays a neutral "ModelAudit". The property is a summary written best-effort (a failed write is logged in the audit trail and never fails the task); it holds no data rows or personal data. Status: the property builder, the manifest-to-builder match, the byline logic and the endpoint are tested, and Forge's own manifest validator accepts the manifest (`cd forge-app && npm run validate:manifest`, offline). **Unverified until deployed:** that Jira indexes the aliases, and how the byline renders on a real site.
+
 ### Ship gate as a Forge web trigger
 
 The Forge app also declares a web trigger (`modelaudit-ship-gate`): `GET <trigger-url>?issue=MI-3` answers `200` (latest diagnosis healthy and audit ledger intact), `409` (blocked, with the reason), `400` (bad issue key) or `502` (could not decide; it fails closed). Create the URL after deploying with `forge webtrigger create` and keep it in your CI secrets: the URL is the credential. The logic is unit-tested; the trigger itself is **unverified until deployed** (`forge lint` needs a login and was not run).
