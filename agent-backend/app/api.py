@@ -177,6 +177,13 @@ def issue_state(key: str, _: FitClaims = Depends(require_fit), orch: Orchestrato
     return _state(orch, _key(key))
 
 
+@api.get("/models")
+def list_models(_: FitClaims = Depends(require_fit), orch: Orchestrator = Depends(get_orchestrator)):
+    """One latest entry per monitored model, in the issue-property shape (feeds the Teamwork Graph connector)."""
+    return {"models": [{"issueKey": t.issue_key, "property": build_property(t.report, t.state.value, t.decision)}
+                       for t in orch.latest_per_model()[:200]]}
+
+
 @api.get("/models/{name}/badge")
 def model_badge(name: str, _: FitClaims = Depends(require_fit), orch: Orchestrator = Depends(get_orchestrator)):
     """Latest analysed incident for a model, in the same flat shape as the Jira issue property (feeds the Confluence byline)."""

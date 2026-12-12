@@ -137,6 +137,27 @@ modules:
       actions:
         - check-ship-gate
 
+  # ---- Teamwork Graph: monitored models become software-service objects in Rovo Search ---------------------
+  graph:connector:
+    - key: modelaudit-models-connector
+      name: ModelAudit
+      icons:
+        light: https://raw.githubusercontent.com/madhavzanwar/codegeist-final/main/forge-app/resources/icons/modelaudit.svg
+        dark: https://raw.githubusercontent.com/madhavzanwar/codegeist-final/main/forge-app/resources/icons/modelaudit.svg
+      objectTypes:
+        - atlassian:software-service
+      capabilities:
+        replicatesPermissions: false
+        syncFidelity: upsert
+        supportsIncrementalSync: false
+      datasource:
+        onConnectionChange:
+          function: graph-connection-change
+  scheduledTrigger:
+    - key: modelaudit-graph-sync
+      function: graph-scheduled-sync
+      interval: hour
+
   # ---- Forge MCP: three read-only actions exposed as MCP tools and as a Rovo skill's tools -----------------
   action:
     - key: check-ship-gate
@@ -233,6 +254,10 @@ modules:
       handler: mcpActions.verifyAuditLedger
     - key: ship-gate
       handler: gateTrigger.gate
+    - key: graph-connection-change
+      handler: graphConnector.onConnectionChange
+    - key: graph-scheduled-sync
+      handler: graphConnector.scheduledSync
     - key: automation-ship-gate
       handler: automationAction.gate
     - key: byline-props
@@ -276,4 +301,7 @@ permissions:
     - read:graph:user:atlassian
     - read:graph:team:atlassian
     - read:pullrequest:bitbucket
+    - write:object:jira
+    - read:object:jira
+    - delete:object:jira
     - storage:app

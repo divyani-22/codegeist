@@ -42,6 +42,7 @@ Forge storage entries stay until the app is uninstalled or the entries are delet
 | `read:graph:user:atlassian` | Teamwork Graph reviewer recommendation (falls back to Jira when unreachable) |
 | `read:graph:team:atlassian` | Teamwork Graph owning-team lookup (falls back to Jira when unreachable) |
 | `read:pullrequest:bitbucket` | Bitbucket merge check: reads a pull request's title, description and source branch name to find a Jira issue key; nothing in Bitbucket is changed |
+| `write:object:jira`, `read:object:jira`, `delete:object:jira` | Teamwork Graph connector (only after an admin connects it): writes one summary object per monitored model (model name, severity, health score, breach count, top cause, link to the incident) into Teamwork Graph, visible to everyone in the workspace; training data and CSV rows are never sent. Disconnecting removes the data |
 | `storage:app` | The audit ledger and report cache in Forge storage |
 
 If a scope is more than your organisation wants to grant, tell the maintainers; the write scopes are only exercised after a human approval.

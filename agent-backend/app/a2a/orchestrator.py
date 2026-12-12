@@ -133,7 +133,18 @@ class Orchestrator:
         """Most recently updated analysed task for a model name (case-insensitive), or None."""
         want = (model_name or "").strip().lower()
         hits = [t for t in self._tasks.values() if t.report and str(t.report.get("model_name", "")).lower() == want]
-        return max(hits, key=lambda t: t.updated, default=None)
+        return max(reversed(hits), key=lambda t: t.updated, default=None)  # timestamps are 1 s wide: on a tie the later task wins
+
+    def latest_per_model(self) -> list[TaskRecord]:
+        """The most recently updated analysed task for each distinct model name, newest first."""
+        best: dict[str, TaskRecord] = {}
+        for t in list(self._tasks.values()):
+            if not t.report:
+                continue
+            name = str(t.report.get("model_name", "")).strip().lower()
+            if name and (name not in best or t.updated >= best[name].updated):
+                best[name] = t
+        return sorted(best.values(), key=lambda t: t.updated, reverse=True)
 
     def _set(self, t: TaskRecord, state: TaskState, text: str, artifacts: Optional[list[dict]] = None,
              meta: Optional[dict] = None) -> None:

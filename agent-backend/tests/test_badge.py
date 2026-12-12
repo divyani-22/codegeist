@@ -84,3 +84,15 @@ def test_badge_endpoint_returns_latest_for_a_model_and_needs_auth(env):
     b = env.client.get("/api/models/fraudshield/badge", headers=h).json()
     assert b["found"] is True and b["property"]["model"].startswith("FraudShield") and b["issueKey"] == "ML-14"
     assert env.client.get("/api/models/ChurnGuard/badge", headers=h).json() == {"found": False}
+
+
+def test_models_list_has_one_latest_entry_per_model_and_needs_auth(env):
+    assert env.client.get("/api/models").status_code in (401, 403)
+    h = auth(env)
+    assert env.client.get("/api/models", headers=h).json() == {"models": []}
+    for key in ("ML-20", "ML-21"):
+        env.client.post(f"/api/issues/{key}/diagnose", headers=h, json={"summary": TICKET, "description": ""})
+        _wait(env, key, "input-required")
+    models = env.client.get("/api/models", headers=h).json()["models"]
+    assert len(models) == 1, "two incidents on one model must collapse to the latest"
+    assert models[0]["issueKey"] == "ML-21" and models[0]["property"]["model"].startswith("FraudShield")
