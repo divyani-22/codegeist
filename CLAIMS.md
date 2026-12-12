@@ -22,6 +22,9 @@ Tiers: **tested** (an automated test in this repo covers it), **seen-in-preview*
 | The merge check runs inside Bitbucket and the pull-request API call works as assumed | needs-deployed-site | `forge-app/manifest.yml` |
 | The Automation action returns no errors for a healthy model, an errors list for a blocked one, a usage error for a bad issue key, and fails closed without leaking errors | tested | `forge-app/test/automationAction.test.ts` |
 | The action appears and runs inside Jira Automation (including without a custom config form) | needs-deployed-site | `forge-app/manifest.yml` |
+| The graph connector maps a model to a documented software-service object with workspace permissions and summary-only data, handles create, update and delete, fails visibly on rejected objects and never leaks errors | tested | `forge-app/test/graphConnector.test.ts` |
+| `GET /api/models` returns one latest entry per model and needs authentication | tested | `agent-backend/tests/test_badge.py` |
+| The connector ingests into Teamwork Graph and the models appear in Rovo Search | needs-deployed-site | `forge-app/manifest.yml` |
 | The detector self-test endpoint runs the real engine on planted faults and is shipped in the Docker image | tested | `agent-backend/tests/test_selftest.py` |
 | The replay's recorded self-test equals the committed benchmark result | tested | `forge-app/test/selftestFixture.test.ts` |
 | Evidence receipts replay to the same result and reject edited data, thresholds or receipts | tested | `agent-backend/tests/test_receipt.py` |
