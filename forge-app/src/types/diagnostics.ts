@@ -239,6 +239,8 @@ export interface IntegrationStatus {
   agent: { reachable: boolean };
   twg: { reachable: boolean; detail: string };
   ledger: { entries: number; issues: number; allValid: boolean };
+  /** This app's id (UUID) from the Forge runtime, used to build the MCP endpoint; null when it could not be read. */
+  mcp?: { appId: string | null };
 }
 
 /** Earlier incidents and pages about the same model, as found in Jira and Confluence (facts only). */

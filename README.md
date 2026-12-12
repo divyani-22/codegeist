@@ -142,7 +142,7 @@ The issue panel works on its own, so you can verify everything even before Rovo 
 1. **Install.** Use the app's sharing link on a Rovo-enabled site (a Standard+ trial, or a site made with `forge site provision`). Jira and Confluence both need the app installed.
 2. **Seed.** In a Jira project open **ModelAudit** in the sidebar and click **Seed Demo Workspace**. It creates three Model Cards and three issues; clicking again duplicates nothing.
 3. **Bonus track 1: Assignable agent.** Open the FraudShield issue and assign it to **ModelAudit** (or press *Run diagnostics* in the panel). It stops at `INPUT REQUIRED` with Options A / B / C. Reply `Proceed with Option B`, or press the button in the panel. Subtasks, a label, an attachment and a changelog row appear.
-4. **Bonus track 2: Forge MCP.** In Rovo Chat pick **ModelAudit Advisor** and ask "Diagnose Jira issue MI-3". The same three tools (`get-model-diagnostics`, `get-model-card-sla`, `verify-audit-ledger`) are exposed by the **ModelAudit MCP** server for Rovo Studio or an IDE; take the endpoint and setup steps from the Forge docs (the Control Room card shows a placeholder pattern).
+4. **Bonus track 2: Forge MCP.** In Rovo Chat pick **ModelAudit Advisor** and ask "Diagnose Jira issue MI-3". The same three tools (`get-model-diagnostics`, `get-model-card-sla`, `verify-audit-ledger`) are exposed by the **ModelAudit MCP** server for Rovo Studio or an IDE; to connect an outside client, follow "Connect the MCP server" below.
 5. **Bonus track 3: Teamwork Graph.** In the issue panel open **Blast Radius & Owners**. A blue `TEAMWORK GRAPH` lozenge means the data came from the graph. If the graph returns nothing, the card says it was derived from Jira and shows why; it never labels fallback data as live.
 6. **SHA-256 audit ledger.** Open *SLA & audit log*, press **Verify Integrity**, and look for `CHAIN VERIFIED · SHA-256`.
 7. **Dashboard gadget.** On a Jira dashboard choose *Add gadget* and add **ModelAudit Fleet Health**.
@@ -154,7 +154,25 @@ Requirement: this manifest uses `rovo:agent.skills` and `rovo:skill.source`, whi
 * The ledger chains `entryHash = SHA-256(index|timestamp|issueKey|actor|eventType|payloadHash|prevHash)` from a genesis hash of 64 zeros. It is tamper-**evident** (any edit, removal or reorder fails verification), not tamper-proof: someone with write access to the app's storage could rebuild a whole chain.
 * Events come from state the Forge side observes, so an agent run nobody opens in the panel is recorded the next time it is viewed or when an MCP tool reads the issue state.
 * The Teamwork Graph teams query follows the shape in Atlassian's curated-query docs (`atlassianUserInTeams` with an identity ARI, `edges { node { ... on AtlassianTeam { id displayName } } }`) and checks the assignee, then the reporter, because an incident assigned to the agent has an assignee with no teams. It only returns teams that exist in the site's Atlassian Teams; to show live data, create a team there and add the person who reports the demo incident. The graph is still in Preview, so treat it as best-effort; the manifest declares `read:graph:user:atlassian` and `read:graph:team:atlassian`, both in the Teamwork Graph scope list shipped with `@forge/manifest` 13.10.0 (they may ask admins for org-wide read access).
-* `app.rovo` (tag, description, keywords) is **not** in the manifest schema of any `@forge/manifest` release up to 13.10.0 (bundled in CLI 16.1.0): validation fails with "app should NOT have additional property 'rovo'". It is therefore not set, because it would block `forge lint` and `forge deploy`. Re-check it when Atlassian publishes the schema.
+* `app.rovo` (tag, description, keywords) is **not** in the manifest schema of any `@forge/manifest` release up to 13.10.0 (bundled in CLI 16.1.0) or the 13.11.0-next.4 pre-release (rechecked Dec 12, 2026): validation fails with "app should NOT have additional property 'rovo'". It is therefore not set, because it would block `forge lint` and `forge deploy`. The block is ready below; add it once a CLI release accepts it. Atlassian enforces it from 5 Jan 2027 for **new** deployments, so deploy the version judges use before then.
+
+```yaml
+app:
+  rovo:
+    tag: mdlaudit            # at most 8 characters
+    description: "ML incident forensics for Jira and Confluence: drift, cohort and SLA checks"   # at most 100
+    keywords:                # all keywords together at most 50 characters
+      - ml-drift
+      - model-audit
+      - sla
+```
+
+### Connect the MCP server (from Atlassian's "Build a Rovo MCP hello world app" guide)
+1. A site or org admin turns the tools on: Atlassian Administration > **Apps** > **Sites** > your site > **Connected apps** > ModelAudit > **Tools**. External access is off by default, per installation.
+2. The endpoint is `https://mcp.atlassian.com/forge/<app-uuid>`, where `<app-uuid>` is the part of `app.id` after `ari:cloud:ecosystem::app/`. The Control Room card now fills in the real id.
+3. Claude Code: `claude mcp add --transport http modelaudit https://mcp.atlassian.com/forge/<app-uuid>`, then `/mcp` in a session and approve the Atlassian sign-in (pick the site where the app is installed). Other clients: add the same URL as a remote (HTTP) MCP server.
+4. Rovo Studio: create a custom agent, skip to manual setup, add the ModelAudit tools under **Tools** > Connected apps, publish, and ask it to run one.
+5. Tools run with the signed-in person's own Jira and Confluence permissions. The guide does not say which Forge environment the endpoint serves, so check it on the site you demo.
 
 ## What is real, and what is not
 

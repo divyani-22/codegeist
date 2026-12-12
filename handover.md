@@ -213,7 +213,7 @@ Nobody has verified these on the real site yet. Work in this order. For each ite
 - [ ] **Platform Integrations Status** bar on the Control Room: four pillars with real probes. "Assignable Agent" must be Reachable, "Teamwork Graph API" shows the real probe result, the ledger shows the real entry count.
 - [ ] **Dashboard gadget**: Jira -> Dashboards -> create or open a dashboard -> **Add gadget** -> "ModelAudit Fleet Health". Expect mean health ring, SLA breaches, open drift tickets and the model list with `CRITICAL DRIFT` / `MODERATE DRIFT` / `HEALTHY` lozenges and ticket links. Check it in a narrow (half-width) column: no scrollbars.
 - [ ] **ModelAudit Advisor** (Rovo Chat): open Rovo Chat, pick **ModelAudit Advisor**, ask "Diagnose Jira issue MI-3", "What SLA does the FraudShield Model Card set?" and "Verify the audit ledger for MI-3". Confirm each tool call works and that it never claims to have changed anything.
-- [ ] **MCP server**: find out how to connect the `ModelAudit MCP` server in Rovo Studio and, if possible, from an IDE client. The endpoint pattern shown in the Control Room card (`https://mcp.atlassian.com/forge/<app-uuid>`) and the `claude mcp add` command are **unverified placeholders**. Find the real steps in the Forge docs and report them, then fix the card text and README.
+- [ ] **MCP server**: find out how to connect the `ModelAudit MCP` server in Rovo Studio and, if possible, from an IDE client. Dec 12: the endpoint and steps are now taken from Atlassian's guide (README "Connect the MCP server") and the Control Room card shows the real app id. Still to do: try it once on the dev site.
 - [ ] **Rovo not enabled**: on a site without Rovo, check the issue panel still works alone (Run diagnostics, approve A/B/C). Judges may test this way.
 
 ### 6.4 Production, sharing and a fresh-judge test (required for submission)
@@ -253,6 +253,7 @@ Do these only after section 6 is mostly green, in this order. Items marked **(pa
 ### 7.2 `app.rovo` manifest field (deadline: 5 Jan 2027)
 `forge lint` warns: "The `app.rovo` field is now required when using `rovo:skill` or `rovo:mcp` modules. Update your manifest before 5 Jan 2027 to avoid future deployment failures."
 - The installed CLI schema (and every published `@forge/manifest` up to 13.10.0 and the 13.11 pre-release) **rejects** `app.rovo`, so adding a guessed block can break `forge lint` and `forge deploy`. **Do not guess.**
+- Dec 12: the exact syntax is now in Atlassian's manifest reference (`tag` up to 8 characters, `description` up to 100, `keywords` together up to 50). A ready block is in README. 13.10.0 and 13.11.0-next.4 still reject it, so it is not in the manifest yet.
 - Find the exact syntax in the Forge manifest reference (`developer.atlassian.com`, the `app` entry) or the Forge changelog, test it on a copy of the manifest with `forge lint`, then add it. Update the README note that currently says it is not set.
 - Practical safety: get the production deploy and sharing link done **before 5 Jan 2027** so judges install a version that already exists.
 
@@ -308,8 +309,8 @@ A full draft (description, technology explanation, judge testing steps, disclosu
 | Question | Answer |
 |---|---|
 | Devpost submission deadline (with timezone) | _read it from the live page and write it here_ |
-| Exact `app.rovo` syntax and limits | |
-| Real MCP endpoint and client setup steps | |
+| Exact `app.rovo` syntax and limits | `tag` (max 8), `description` (max 100), `keywords` (max 50 total). Block in README. Not accepted by @forge/manifest 13.10.0 or 13.11.0-next.4 yet (Dec 12) |
+| Real MCP endpoint and client setup steps | `https://mcp.atlassian.com/forge/<app-uuid>`, admin turns tools on under Connected apps; steps in README "Connect the MCP server" (Dec 12) |
 | Which Forge environment the sharing link installs | |
 | Why `egress: FETCH_BACKEND_SIDE` showed as "removed" in the lint output | |
 | Whether the Teamwork Graph curated query returns data on a Standard+ trial site | |
