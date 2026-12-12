@@ -65,8 +65,10 @@ def execute_option(
 
     ctx = f"{report.model_name} {report.model_version}: {report.root_cause}"
     for title in option.subtasks:
-        step(f"Create subtask “{title}”",
-             lambda t=title: client.create_subtask(issue_key, t, ctx, high_priority=option.id == "rollback")["key"])
+        def make(t=title):
+            r = client.create_subtask(issue_key, t, ctx, high_priority=option.id == "rollback")
+            return r["key"] + (" (already existed, not duplicated)" if r.get("existing") else "")
+        step(f"Create subtask “{title}”", make)
     if option.label:
         step(f"Add label {option.label}", lambda: client.add_labels(issue_key, [option.label]))
     if option.id == "monitor":

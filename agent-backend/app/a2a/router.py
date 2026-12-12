@@ -7,7 +7,7 @@ from typing import Any, Optional
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import JSONResponse
 
-from ..atlassian.client import Credentials
+from ..atlassian.client import Credentials, approver_name
 from ..config import Settings, get_settings
 from ..auth.fit_verifier import FitClaims, require_fit
 from .models import (
@@ -94,7 +94,7 @@ def handle(orch: Orchestrator, req: JsonRpcRequest, creds: Optional[Credentials]
         if creds:  # resolve the human's display name only when a decision may be recorded (not on every GetTask poll)
             try:
                 client = orch.client_factory(creds)
-                approver = client.myself() if client else approver
+                approver = approver_name(client, claims.principal) if client else approver
             except Exception:
                 pass
         msg = p.get("message")

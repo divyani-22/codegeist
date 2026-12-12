@@ -12,6 +12,7 @@ from starlette.concurrency import run_in_threadpool
 from .a2a.models import RpcError, data_part, text_part
 from .a2a.orchestrator import Orchestrator
 from .a2a.router import creds_from, get_orchestrator
+from .atlassian.client import approver_name
 from .atlassian.client import ISSUE_KEY
 from .auth.fit_verifier import FitClaims, require_fit
 from .datasets.scenarios import SCENARIOS, find_version, load_scenario_data
@@ -148,7 +149,7 @@ def decision(key: str, body: DecisionBody, request: Request, claims: FitClaims =
     approver = "a Jira user"  # never show the raw account id
     if creds:
         try:
-            approver = orch.client_factory(creds).myself()
+            approver = approver_name(orch.client_factory(creds), claims.principal)
         except Exception:
             pass
     try:

@@ -16,6 +16,12 @@ export function IssuePanelView({ bridge }: { bridge: Bridge }) {
   const [st, setSt] = useState<IssueState | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    if (!busy) { setSlow(false); return; }
+    const t = setTimeout(() => setSlow(true), 8000);
+    return () => clearTimeout(t);
+  }, [busy]);
   const alive = useRef(true);
 
   const run = useCallback(async <T,>(fn: () => Promise<T>): Promise<T | undefined> => {
@@ -108,6 +114,7 @@ export function IssuePanelView({ bridge }: { bridge: Bridge }) {
 
       {report && <Kpis report={report} />}
 
+      {busy && slow && <p className="ma-muted" role="status">Still working — the analysis service may be waking up (first call can take up to a minute).</p>}
       {state === 'input-required' && report && <RemediationBanner options={report.options} busy={busy} onApprove={approve} />}
 
       {working && report && (

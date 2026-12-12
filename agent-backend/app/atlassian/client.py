@@ -1,6 +1,7 @@
 """Minimal Jira / Confluence REST client using the token Forge forwards to the remote."""
 from __future__ import annotations
 
+import logging
 import re
 from dataclasses import dataclass
 from typing import Any, Optional
@@ -10,6 +11,7 @@ import httpx
 from ..ml.schemas import SlaThresholds
 from .modelcard import parse_model_card
 
+log = logging.getLogger("modelaudit.atlassian")
 ISSUE_KEY = re.compile(r"^[A-Z][A-Z0-9_]+-\d+$")
 ALLOWED_LABELS = {"ml-rollback-approved", "ml-remediation-planned", "ml-monitor-accepted"}
 GATEWAY = "https://api.atlassian.com"
@@ -78,6 +80,10 @@ class AtlassianClient:
     def myself(self) -> str:
         return (self._req("GET", f"{self.c.jira}/rest/api/3/myself") or {}).get("displayName", "unknown user")
 
+    def user_display_name(self, account_id: str) -> Optional[str]:
+        data = self._req("GET", f"{self.c.jira}/rest/api/3/user", params={"accountId": account_id})
+        return (data or {}).get("displayName")
+
     def add_labels(self, key: str, labels: list[str]) -> None:
         bad = [l for l in labels if l not in ALLOWED_LABELS]
         if bad:
@@ -99,7 +105,20 @@ class AtlassianClient:
                 return t["id"]
         return None
 
+    def existing_subtask(self, parent_key: str, summary: str) -> Optional[str]:
+        """Key of a subtask of `parent_key` with exactly this summary, so approving twice never duplicates work."""
+        data = self._req("GET", f"{self.c.jira}/rest/api/3/issue/{self.check_key(parent_key)}", params={"fields": "subtasks"})
+        for st in ((data or {}).get("fields") or {}).get("subtasks") or []:
+            if ((st.get("fields") or {}).get("summary") or "").strip() == summary[:250].strip():
+                return st.get("key")
+        return None
+
     def create_subtask(self, parent_key: str, summary: str, description: str, high_priority: bool = False) -> dict:
+        try:
+            if (found := self.existing_subtask(parent_key, summary)):
+                return {"key": found, "existing": True}
+        except AtlassianError:
+            log.warning("could not check existing subtasks; creating a new one")
         parent = self.get_issue(parent_key)
         project_id = parent["fields"]["project"]["id"]
         st = self._subtask_type(project_id)
@@ -178,3 +197,22 @@ class AtlassianClient:
             "id": str(page_id), "status": "current", "title": pg["title"],
             "version": {"number": pg["version"]["number"] + 1},
             "body": {"representation": "storage", "value": body}})
+
+
+def approver_name(client: Any, account_id: Optional[str]) -> str:
+    """Display name of the person approving. Never returns a raw account id; failures are logged, not hidden."""
+    fallback = "a Jira user"
+    try:
+        name = client.myself()
+        if name and name != "unknown user":
+            return name
+    except Exception as e:
+        log.warning("approver lookup via /myself failed: %s", str(e)[:160])
+    if account_id:
+        try:
+            name = client.user_display_name(account_id)
+            if name:
+                return name
+        except Exception as e:
+            log.warning("approver lookup via /user failed: %s", str(e)[:160])
+    return fallback
