@@ -21,7 +21,7 @@ bad = []
 for doc in ("JUDGES.md", "docs/SUBMISSION.md"):
     found = dict(re.findall(r"<!--claim:(\w+)-->(.*?)<!--/claim-->", (root / doc).read_text()))
     bad += [f"{k}: {doc} says {found.get(k)!r}, results.json says {v!r}" for k, v in expected.items()
-            if (doc == "JUDGES.md" or not k.startswith("real_")) and found.get(k) != v]
+            if (doc == "JUDGES.md" or k in found or not k.startswith("real_")) and found.get(k) != v]
 if bad:
     print("\n".join(bad))
     sys.exit(1)

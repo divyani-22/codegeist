@@ -24,3 +24,7 @@ def test_does_not_claim_planned_items_as_done():
 def test_links_evidence_docs():
     for doc in ("JUDGES.md", "CLAIMS.md", "SKILL.md", "PRIVACY.md", "SECURITY.md"):
         assert doc in TEXT
+
+
+def test_jira_surfaces_are_labelled_unconfirmed():
+    assert "none yet confirmed on a live site" in LOW
