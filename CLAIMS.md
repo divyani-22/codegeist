@@ -27,6 +27,8 @@ Tiers: **tested** (an automated test in this repo covers it), **seen-in-preview*
 | The connector ingests into Teamwork Graph and the models appear in Rovo Search | needs-deployed-site | `forge-app/manifest.yml` |
 | The page-updated trigger comments once (debounced) for an edited Model Card with an open incident, skips everything else and self-generated edits, and fails without comments or leaks | tested | `forge-app/test/pageUpdated.test.ts` |
 | Confluence delivers the update event with the documented payload and `selfGenerated` flag | needs-deployed-site | `forge-app/manifest.yml` |
+| Live refresh publishes only the state name, never fails a diagnosis or approval, ignores malformed events, skips while the panel is busy, and uses one channel on both sides | tested | `forge-app/test/realtime.test.ts` |
+| Realtime events reach a second open panel in Jira | needs-deployed-site | `forge-app/src/index.ts` |
 | The detector self-test endpoint runs the real engine on planted faults and is shipped in the Docker image | tested | `agent-backend/tests/test_selftest.py` |
 | The replay's recorded self-test equals the committed benchmark result | tested | `forge-app/test/selftestFixture.test.ts` |
 | Evidence receipts replay to the same result and reject edited data, thresholds or receipts | tested | `agent-backend/tests/test_receipt.py` |

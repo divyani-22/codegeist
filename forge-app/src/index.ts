@@ -1,5 +1,7 @@
 import Resolver from '@forge/resolver';
 import { kvs } from '@forge/kvs';
+import { publish } from '@forge/realtime';
+import { notifyStateChange } from './realtime/notify';
 import { parseVerifyFixRequest } from './services/verifyFixRequest';
 import { backend, BackendError, type ModelCardPayload } from './services/backendClient';
 import { getIssue, findOpenIssuesForModel, listProjectIssueKeys } from './services/jiraService';
@@ -65,7 +67,9 @@ resolver.define('panel.diagnose', async (req): Promise<IssueState> => {
     } catch {
       /* Confluence unavailable: the agent falls back to its own lookup / seeded defaults */
     }
-    return await recorded(await backend.diagnose(key, { summary: issue.summary, description: issue.description, projectKey: projectKey ?? issue.projectKey, modelCard: card }), 'ModelAudit', siteUrl);
+    const st = await recorded(await backend.diagnose(key, { summary: issue.summary, description: issue.description, projectKey: projectKey ?? issue.projectKey, modelCard: card }), 'ModelAudit', siteUrl);
+    await notifyStateChange(publish, st);
+    return st;
   } catch (e) {
     return friendly(e);
   }
@@ -76,7 +80,9 @@ resolver.define('panel.decide', async (req): Promise<IssueState> => {
   const decision = (req.payload as { decision?: string }).decision;
   if (decision !== 'rollback' && decision !== 'patch_retrain' && decision !== 'monitor') throw new Error('Unknown remediation option');
   try {
-    return await recorded(await backend.decide(need(issueKey, 'Issue'), decision as RemediationId), 'Jira user (issue panel)', siteUrl);
+    const st = await recorded(await backend.decide(need(issueKey, 'Issue'), decision as RemediationId), 'Jira user (issue panel)', siteUrl);
+    await notifyStateChange(publish, st);
+    return st;
   } catch (e) {
     return friendly(e);
   }

@@ -19,6 +19,8 @@ export interface BridgeContext {
 export interface Bridge {
   context: BridgeContext;
   call<T>(resolver: string, payload?: Record<string, unknown>): Promise<T>;
+  /** Live updates from the app backend. Resolves to an unsubscribe function; a no-op where realtime is unavailable (preview, replay). */
+  subscribe(channel: string, onEvent: (payload: unknown) => void): Promise<() => void>;
 }
 
 function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
@@ -37,7 +39,7 @@ export function applyPreviewTheme(pref: string | null) {
 export async function getBridge(): Promise<Bridge> {
   try {
     // Imported lazily: @forge/bridge throws at load time when not running inside Jira.
-    const { invoke, view } = await import('@forge/bridge');
+    const { invoke, view, realtime } = await import('@forge/bridge');
     const ctx = (await withTimeout(view.getContext(), 1500)) as {
       moduleKey?: string;
       extension?: { type?: string; moduleKey?: string; issue?: { key?: string }; project?: { key?: string } };
@@ -55,6 +57,14 @@ export async function getBridge(): Promise<Bridge> {
         projectKey: ctx.extension?.project?.key,
       },
       call: async <T,>(resolver: string, payload?: Record<string, unknown>) => (await invoke(resolver, payload)) as T,
+      subscribe: async (channel, onEvent) => {
+        try {
+          const sub = await realtime.subscribe(channel, onEvent);
+          return () => { void sub.unsubscribe(); };
+        } catch {
+          return () => undefined; // realtime unavailable: the panel still works, it just does not live-update
+        }
+      },
     };
   } catch {
     const params = new URLSearchParams(window.location.search);
@@ -64,6 +74,7 @@ export async function getBridge(): Promise<Bridge> {
     return {
       context: { mode: 'preview', kind, issueKey: params.get('issue') ?? 'ML-1', projectKey: 'ML' },
       call: <T,>(resolver: string, payload?: Record<string, unknown>) => previewInvoke<T>(resolver, payload ?? {}),
+      subscribe: async () => () => undefined,
     };
   }
 }

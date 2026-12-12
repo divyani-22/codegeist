@@ -16,6 +16,7 @@
   "dependencies": {
     "@forge/api": "^7.0.0",
     "@forge/kvs": "^2.1.4",
+    "@forge/realtime": "^1.0.3",
     "@forge/resolver": "^2.0.2",
     "@forge/teamwork-graph": "^5.4.2"
   },

@@ -12,6 +12,9 @@ import { RemediationBanner } from '../components/RemediationBanner';
 import { StatusLozenge } from '../components/StatusLozenge';
 import { Verdict, VerdictSkeleton } from '../components/Verdict';
 import { stateBadge } from '../components/format';
+import { shouldRefresh } from '../api/liveRefresh';
+
+const LIVE_CHANNEL = 'modelaudit-issue-state'; // keep equal to CHANNEL in src/realtime/notify.ts
 
 const SLOW_MS = 8000; // past this, say why: the free backend may be waking up
 
@@ -51,6 +54,18 @@ export function IssuePanelView({ bridge }: { bridge: Bridge }) {
     }, 2000);
     return () => clearInterval(t);
   }, [st?.state, bridge]);
+
+  // Live refresh: another tab or person diagnosed or approved on this issue, so reload. Skipped while our own action runs.
+  const busyRef = useRef(false);
+  busyRef.current = busy;
+  useEffect(() => {
+    let off: (() => void) | undefined;
+    let cancelled = false;
+    void bridge.subscribe(LIVE_CHANNEL, (payload) => {
+      if (shouldRefresh(payload, busyRef.current)) bridge.call<IssueState>('panel.getState').then((s) => alive.current && setSt(s)).catch(() => undefined);
+    }).then((unsub) => { if (cancelled) unsub(); else off = unsub; });
+    return () => { cancelled = true; off?.(); };
+  }, [bridge]);
 
   const diagnose = async () => {
     setBusy(true);
