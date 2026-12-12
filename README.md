@@ -14,6 +14,8 @@ No paid LLM is used anywhere. All analysis is deterministic Python (`numpy`, `pa
 
 **Judges:** start with [`JUDGES.md`](JUDGES.md) (criteria map, five-minute path, measured results and honest limits).
 
+**Project documents:** [`CLAIMS.md`](CLAIMS.md) (what each claim rests on) · [`SKILL.md`](SKILL.md) (the MCP tools) · [`PRIVACY.md`](PRIVACY.md) · [`TERMS.md`](TERMS.md) · [`SECURITY.md`](SECURITY.md) · [`docs/SUBMISSION.md`](docs/SUBMISSION.md) (Devpost text) · [`docs/DEMO_SCRIPT.md`](docs/DEMO_SCRIPT.md) · [`docs/MARKETPLACE_LISTING.md`](docs/MARKETPLACE_LISTING.md).
+
 ## Architecture
 
 ```mermaid

@@ -15,3 +15,13 @@ def test_every_manifest_scope_is_explained_in_privacy_md():
     text = (ROOT / "PRIVACY.md").read_text(encoding="utf-8")
     missing = [s for s in scopes() if f"`{s}`" not in text]
     assert not missing, f"scopes not explained in PRIVACY.md: {missing}"
+
+
+def test_readme_links_every_project_document():
+    from pathlib import Path
+    root = Path(__file__).resolve().parents[2]
+    readme = (root / "README.md").read_text()
+    for doc in ("CLAIMS.md", "SKILL.md", "PRIVACY.md", "TERMS.md", "SECURITY.md", "docs/SUBMISSION.md",
+                "docs/DEMO_SCRIPT.md", "docs/MARKETPLACE_LISTING.md", "JUDGES.md"):
+        assert (root / doc).exists(), doc
+        assert f"]({doc})" in readme, f"README does not link {doc}"
