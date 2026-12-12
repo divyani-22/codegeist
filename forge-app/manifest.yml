@@ -153,6 +153,11 @@ modules:
       datasource:
         onConnectionChange:
           function: graph-connection-change
+  trigger:
+    - key: modelaudit-model-card-edited
+      function: page-updated
+      events:
+        - avi:confluence:updated:page
   scheduledTrigger:
     - key: modelaudit-graph-sync
       function: graph-scheduled-sync
@@ -254,6 +259,8 @@ modules:
       handler: mcpActions.verifyAuditLedger
     - key: ship-gate
       handler: gateTrigger.gate
+    - key: page-updated
+      handler: pageUpdated.run
     - key: graph-connection-change
       handler: graphConnector.onConnectionChange
     - key: graph-scheduled-sync
@@ -292,6 +299,7 @@ permissions:
     - write:jira-work
     - read:jira-user
     - read:confluence-content.all
+    - read:confluence-content.summary
     - write:confluence-content
     - search:confluence
     - read:confluence-space.summary

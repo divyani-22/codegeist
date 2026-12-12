@@ -25,6 +25,8 @@ Tiers: **tested** (an automated test in this repo covers it), **seen-in-preview*
 | The graph connector maps a model to a documented software-service object with workspace permissions and summary-only data, handles create, update and delete, fails visibly on rejected objects and never leaks errors | tested | `forge-app/test/graphConnector.test.ts` |
 | `GET /api/models` returns one latest entry per model and needs authentication | tested | `agent-backend/tests/test_badge.py` |
 | The connector ingests into Teamwork Graph and the models appear in Rovo Search | needs-deployed-site | `forge-app/manifest.yml` |
+| The page-updated trigger comments once (debounced) for an edited Model Card with an open incident, skips everything else and self-generated edits, and fails without comments or leaks | tested | `forge-app/test/pageUpdated.test.ts` |
+| Confluence delivers the update event with the documented payload and `selfGenerated` flag | needs-deployed-site | `forge-app/manifest.yml` |
 | The detector self-test endpoint runs the real engine on planted faults and is shipped in the Docker image | tested | `agent-backend/tests/test_selftest.py` |
 | The replay's recorded self-test equals the committed benchmark result | tested | `forge-app/test/selftestFixture.test.ts` |
 | Evidence receipts replay to the same result and reject edited data, thresholds or receipts | tested | `agent-backend/tests/test_receipt.py` |
