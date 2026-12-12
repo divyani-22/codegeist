@@ -41,6 +41,7 @@ Forge storage entries stay until the app is uninstalled or the entries are delet
 | `write:page:confluence` | Updating a page in the granular scope model |
 | `read:graph:user:atlassian` | Teamwork Graph reviewer recommendation (falls back to Jira when unreachable) |
 | `read:graph:team:atlassian` | Teamwork Graph owning-team lookup (falls back to Jira when unreachable) |
+| `read:pullrequest:bitbucket` | Bitbucket merge check: reads a pull request's title, description and source branch name to find a Jira issue key; nothing in Bitbucket is changed |
 | `storage:app` | The audit ledger and report cache in Forge storage |
 
 If a scope is more than your organisation wants to grant, tell the maintainers; the write scopes are only exercised after a human approval.

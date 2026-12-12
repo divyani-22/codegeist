@@ -18,6 +18,8 @@ Tiers: **tested** (an automated test in this repo covers it), **seen-in-preview*
 | Jira indexes the JQL aliases and the byline renders on a real Confluence site (the manifest passes Forge's offline validator only) | needs-deployed-site | `forge-app/manifest.yml` |
 | The workflow validator blocks a degraded, undecided incident, passes healthy, completed and unrelated issues, fails open without leaking errors, and is wired in the manifest | tested | `forge-app/test/workflowValidator.test.ts` |
 | The validator blocks a real Jira transition and Jira passes the issue key or id as assumed | needs-deployed-site | `forge-app/manifest.yml` |
+| The Bitbucket merge check blocks a degraded, undecided linked incident, passes unrelated and healthy or decided pull requests, fails closed without leaking errors, and follows the documented payload, response and scope | tested | `forge-app/test/mergeCheck.test.ts` |
+| The merge check runs inside Bitbucket and the pull-request API call works as assumed | needs-deployed-site | `forge-app/manifest.yml` |
 | The detector self-test endpoint runs the real engine on planted faults and is shipped in the Docker image | tested | `agent-backend/tests/test_selftest.py` |
 | The replay's recorded self-test equals the committed benchmark result | tested | `forge-app/test/selftestFixture.test.ts` |
 | Evidence receipts replay to the same result and reject edited data, thresholds or receipts | tested | `agent-backend/tests/test_receipt.py` |

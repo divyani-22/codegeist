@@ -102,6 +102,17 @@ modules:
       description: Blocks the transition while this issue's ML incident is degraded and no remediation has been approved.
       function: decision-validator
 
+  # Bitbucket: a pull request that mentions a ModelAudit issue key cannot merge while that incident is degraded and
+  # undecided. A workspace admin enables "Custom merge checks" and then this check, per repository, as Required.
+  bitbucket:mergeCheck:
+    - key: modelaudit-merge-check
+      function: merge-check
+      name: ModelAudit decision recorded
+      description: Blocks merging while a referenced ML incident is degraded and no remediation has been approved.
+      triggers:
+        - on-code-pushed
+        - on-merge
+
   # Byline under every Confluence page title; the dynamic function keeps it neutral unless the page is a Model Card.
   confluence:contentBylineItem:
     - key: modelaudit-model-card-byline
@@ -209,6 +220,8 @@ modules:
       handler: bylineProps.props
     - key: decision-validator
       handler: workflowValidator.validate
+    - key: merge-check
+      handler: mergeCheck.check
 
 resources:
   - key: modelaudit-ui
@@ -243,4 +256,5 @@ permissions:
     - write:page:confluence
     - read:graph:user:atlassian
     - read:graph:team:atlassian
+    - read:pullrequest:bitbucket
     - storage:app
