@@ -1,6 +1,6 @@
 import api, { route } from '@forge/api';
 import {
-  TWG_QUERIES, buildBlastRadius, errorDetail, isConnected, parseTeams,
+  TWG_QUERIES, buildBlastRadius, errorDetail, isConnected, parseTeams, userAri,
   type BlastRadius, type OwningTeam, type TwgResponse,
 } from './teamworkGraphParser';
 
@@ -50,18 +50,22 @@ export async function getOrganizationalBlastRadius(
   modelCardOwner?: string | null,
 ): Promise<BlastRadius> {
   const people = { ...(await jiraPeople(issueKey).catch(() => ({}))), modelCardOwner };
-  const accountId = assigneeAccountId ?? (people as { assignee?: { accountId?: string } }).assignee?.accountId;
+  const p = people as { assignee?: { accountId?: string } | null; reporter?: { accountId?: string } | null };
+  // When the incident is assigned to the ModelAudit agent, the assignee has no teams, so the reporter is tried too.
+  const candidates = [...new Set([assigneeAccountId ?? p.assignee?.accountId, p.reporter?.accountId]
+    .filter((x): x is string => typeof x === 'string' && x.length > 0))];
   let live: { reachable: boolean; detail: string; teams: OwningTeam[] } = { reachable: false, detail: 'not attempted', teams: [] };
   try {
     const probe = await twgConnectivity();
     live = { ...probe, teams: [] };
-    if (accountId) {
-      // Tried even when the echo probe failed: a failed echo must not hide a working curated query.
-      const { res, status } = await twg(TWG_QUERIES.userTeams, { userId: accountId });
-      live.teams = parseTeams(res);
-      if (live.teams.length) live = { reachable: true, detail: 'Teamwork Graph responded', teams: live.teams };
-      else if (isConnected(res)) live.detail = 'Teamwork Graph reachable; no teams returned for this user';
-      else if (!probe.reachable) live.detail = errorDetail(res, status);
+    // Tried even when the echo probe failed: a failed echo must not hide a working curated query.
+    for (const accountId of candidates) {
+      const { res, status } = await twg(TWG_QUERIES.userTeams, { userId: userAri(accountId) });
+      const teams = parseTeams(res);
+      if (teams.length) { live = { reachable: true, detail: 'Teamwork Graph responded', teams }; break; }
+      live.detail = isConnected(res)
+        ? 'Teamwork Graph reachable; the assignee and reporter are in no Atlassian team yet'
+        : `Teams query failed: ${errorDetail(res, status)}`;
     }
   } catch (e) {
     live = { reachable: false, detail: e instanceof Error ? e.message.slice(0, 140) : 'unreachable', teams: [] };
