@@ -131,8 +131,25 @@ modules:
     - key: modelaudit-ship-gate
       function: ship-gate
 
+  # ---- Jira Automation: a rule action that stops the rule when a model may not ship ------------------------
+  automation:actionProvider:
+    - key: modelaudit-automation-actions
+      actions:
+        - check-ship-gate
+
   # ---- Forge MCP: three read-only actions exposed as MCP tools and as a Rovo skill's tools -----------------
   action:
+    - key: check-ship-gate
+      name: Check ModelAudit ship gate
+      function: automation-ship-gate
+      actionVerb: GET
+      description: Stops the rule unless the model behind this issue has a healthy latest diagnosis and an intact audit ledger.
+      inputs:
+        issueKey:
+          title: Issue key
+          type: string
+          required: true
+          description: The incident issue to check, for example {{issue.key}}.
     - key: get-model-diagnostics
       name: Get model diagnostics
       function: mcp-diagnostics
@@ -216,6 +233,8 @@ modules:
       handler: mcpActions.verifyAuditLedger
     - key: ship-gate
       handler: gateTrigger.gate
+    - key: automation-ship-gate
+      handler: automationAction.gate
     - key: byline-props
       handler: bylineProps.props
     - key: decision-validator
