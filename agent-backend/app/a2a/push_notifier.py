@@ -44,66 +44,70 @@ def validate_push_url(url: str, allow_insecure: bool = False, allowed_suffixes=(
     return url
 
 
+RETRY_STATUSES = (429, 502, 503)  # the only codes Jira's callback endpoint asks us to retry
+
+
 class PushNotifier:
-    def __init__(self, timeout: float = 10.0, retries: int = 3, backoff: float = 0.5,
-                 client: Optional[httpx.Client] = None):
-        self.timeout, self.retries, self.backoff = timeout, retries, backoff
+    def __init__(self, timeout: float = 10.0, retries: int = 3, backoff: float = 5.0,
+                 client: Optional[httpx.Client] = None, max_wait: float = 30.0):
+        self.timeout, self.retries, self.backoff, self.max_wait = timeout, retries, backoff, max_wait
         self.client = client or httpx.Client(timeout=timeout)
         self.sent: list[dict] = []  # delivery log, useful for tests/diagnostics
 
     def notify(self, config: dict, task: dict, final: bool,
                forge_oauth_token: Union[str, Sequence[str], None] = None) -> bool:
-        """POST a status callback. Authorization policy:
-        1. credentials the caller registered in the push config always win (A2A contract);
-        2. otherwise the Forge OAuth tokens (app/system and user, never the inbound FIT) are tried in order as a
-           Bearer token, but only against Atlassian-owned hosts, so a caller-chosen URL can never harvest a token."""
+        """POST a status callback, following Atlassian's "Integrate remote agents with Jira" rules:
+        - body is an A2A StreamResponse `statusUpdate` with taskId, contextId and status;
+        - Authorization is `Bearer <one Forge app token>` (system token if we have it, else the user token), even
+          though Jira advertises the scheme name `ForgeToken`; never the inbound invocation token;
+        - one token only: a 401/403 is final, never retried with the other token type;
+        - only 429/502/503 are retried, after Retry-After (or the default backoff).
+        Credentials the caller registered in the push config still win, and a Forge token is only ever sent to
+        Atlassian-owned hosts, so a caller-chosen URL can never harvest it. `final` is kept for callers but the
+        documented body has no such field, so it is not sent."""
         url, token = config.get("url"), config.get("token")
         if not url:
             return False
-        payload = {"statusUpdate": {"taskId": task["id"], "contextId": task["contextId"],
-                                    "status": task["status"], "final": final}}
-        base_headers = {"content-type": "application/json"}
+        payload = {"statusUpdate": {"taskId": task["id"], "contextId": task["contextId"], "status": task["status"]}}
+        headers = {"content-type": "application/json"}
         if token:
-            base_headers["X-A2A-Notification-Token"] = token
+            headers["X-A2A-Notification-Token"] = token
         auth = config.get("authentication") or {}
+        if not isinstance(auth, dict):
+            auth = {}
         host = urlparse(url).hostname or ""
-        candidates: list[Optional[str]] = []
-        kinds: list[str] = []
-        scheme = auth.get("scheme") or (auth.get("schemes") or ["Bearer"])[0]
+        kind = "none"
         if auth.get("credentials"):  # what the caller registered always goes first
-            candidates.append(f"{scheme} {auth['credentials']}")
-            kinds.append("registered")
-        if forge_oauth_token and host_matches(host, ATLASSIAN_SUFFIXES):  # then our Forge OAuth tokens, Atlassian hosts only
+            scheme = auth.get("scheme") or (auth.get("schemes") or ["Bearer"])[0]
+            headers["Authorization"], kind = f"{scheme} {auth['credentials']}", "registered"
+        elif forge_oauth_token and host_matches(host, ATLASSIAN_SUFFIXES):
             toks = [forge_oauth_token] if isinstance(forge_oauth_token, str) else list(forge_oauth_token)
-            for i, t in enumerate(dict.fromkeys(t for t in toks if t)):
-                candidates.append(f"{scheme} {t}")
-                kinds.append("forge-oauth-%d" % i)
-        if not candidates:
-            candidates.append(None)
-            kinds.append("none")
-        log.info("push to %s: config keys=%s auth keys=%s scheme=%s try=%s", host, sorted(config.keys()),
-                 sorted(auth.keys()) if isinstance(auth, dict) else type(auth).__name__, scheme, kinds)
+            chosen = next((t for t in toks if t), None)
+            if chosen:
+                headers["Authorization"], kind = f"Bearer {chosen}", "forge-app-token"
+        log.info("push to %s: config keys=%s auth keys=%s auth=%s", host, sorted(config.keys()), sorted(auth.keys()), kind)
         for attempt in range(self.retries):
-            auth_failed = True
-            for kind, cand in zip(kinds, candidates):
-                headers = dict(base_headers)
-                if cand:
-                    headers["Authorization"] = cand
-                try:
-                    r = self.client.post(url, json=payload, headers=headers)
-                except httpx.HTTPError as e:
-                    auth_failed = False
-                    log.warning("push to %s failed: %s", host, type(e).__name__)
-                    break
+            wait = self.backoff
+            try:
+                r = self.client.post(url, json=payload, headers=headers)
+            except httpx.HTTPError as e:
+                log.warning("push to %s failed: %s", host, type(e).__name__)
+            else:
                 if r.status_code < 300:
                     self.sent.append({"url": url, "state": task["status"]["state"]})
                     return True
                 m = re.search(r"<title>(.*?)</title>", r.text or "", re.S | re.I)
                 log.warning("push to %s using %s -> %s %s", host, kind, r.status_code,
                             (m.group(1) if m else (r.text or ""))[:160].strip().replace("\n", " "))
-                if r.status_code not in (401, 403):
-                    auth_failed = False
-            if auth_failed:
-                break  # every credential was rejected; retrying the same tokens cannot help
-            time.sleep(self.backoff * (2 ** attempt))
+                if r.status_code == 401:
+                    log.warning("push rejected: check the manifest has read:app-system-token / read:app-user-token "
+                                "and that the token belongs to this site and installation")
+                if r.status_code not in RETRY_STATUSES:
+                    return False  # 400/401/403/415 and other client errors are final
+                try:
+                    wait = float(r.headers.get("retry-after", wait))
+                except ValueError:
+                    pass
+            if attempt + 1 < self.retries:
+                time.sleep(min(max(wait, 0.0), self.max_wait))
         return False

@@ -161,11 +161,8 @@ def handle(orch: Orchestrator, req: JsonRpcRequest, creds: Optional[Credentials]
 async def json_rpc(request: Request, claims: FitClaims = Depends(require_fit),
                    orch: Orchestrator = Depends(get_orchestrator), settings: Settings = Depends(get_settings)):
     sys_tok, user_tok = request.headers.get("x-forge-oauth-system"), request.headers.get("x-forge-oauth-user")
-    toks = [t for t in (sys_tok, user_tok) if t]
-    auth_h = request.headers.get("authorization", "")
-    if settings.push_fit_fallback and auth_h.lower().startswith("bearer "):
-        toks.append(auth_h[7:].strip())  # last resort, see Settings.push_fit_fallback
-    claims.push_tokens = tuple(toks)
+    # Push callbacks use one Forge app token (system first). Atlassian forbids using the inbound invocation token.
+    claims.push_tokens = tuple(t for t in (sys_tok, user_tok) if t)
     app_claim = claims.raw.get("app")
     log.info("forge tokens received: system=%s user=%s cloud_resolved=%s fit_keys=%s context_keys=%s app_keys=%s",
              bool(sys_tok), bool(user_tok), bool(resolve_cloud_id(claims)), sorted(claims.raw.keys()),

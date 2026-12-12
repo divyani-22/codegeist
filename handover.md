@@ -82,7 +82,7 @@ agent-backend/  (Python FastAPI on Render, free plan)
 | Jira project for demos | "ML Incidents", key **MI** |
 | Forge app ID | `68065da4-dde1-4f4d-9cc4-92ed095e0988` (not a secret; see the manifest rule in section 8) |
 | Backend | Render, free plan, service `modelaudit-agent`, `https://modelaudit-agent.onrender.com` |
-| Render environment variables | `ENVIRONMENT=production`, `FORGE_APP_ID`, `PUBLIC_BASE_URL`. `PUSH_FIT_FALLBACK` may exist and can be deleted (harmless) |
+| Render environment variables | `ENVIRONMENT=production`, `FORGE_APP_ID`, `PUBLIC_BASE_URL`. `PUSH_FIT_FALLBACK` is no longer read and can be deleted. `PUSH_NOTIFICATIONS=true` only when push is turned on (README, "Turning on instant updates") |
 | Forge environment in use | `development` only. **Production has never been deployed.** |
 
 **What you need access to** (ask the project owner, Divyani, for each):
@@ -104,7 +104,7 @@ agent-backend/  (Python FastAPI on Render, free plan)
    - The user's ISP DNS refused `*.cdn.prod.atlassian-dev.net`, so the Custom UI showed "Handshake timeout". Fix: set Windows DNS to 1.1.1.1 and 8.8.8.8.
    - Confluence v1 page-create returns **410 Gone**. We use the v2 API.
    - Forge only forwards OAuth tokens to the backend if the **`endpoint` module itself** has an `auth` block. This is in the manifest now.
-   - Atlassian's push-callback endpoint always answered 401. We turned push off (`pushNotifications: false`); Jira **polls** `GetTask`. The push code is still in the repo, tested and disabled.
+   - Atlassian's push-callback endpoint always answered 401. We turned push off (`pushNotifications: false`); Jira **polls** `GetTask`. The push code is still in the repo, tested and disabled. Dec 12: the likely cause was found in Atlassian's docs (missing `read:app-system-token` / `read:app-user-token` scopes, `ForgeToken` instead of `Bearer`, and trying several tokens). Fixed in code and manifest; still needs one live test, see README "Turning on instant updates".
    - Jira follow-up replies arrive without a task ID or issue key. The backend resolves the issue and resumes the waiting task.
 5. **Phase B upgrades (pushed, deployed to development):**
    - Forge MCP server (`rovo:mcp`, 3 actions), the `ml-drift-forensics` skill, and a companion `rovo:agent` ("ModelAudit Advisor").
