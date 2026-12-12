@@ -88,7 +88,7 @@ agent-backend/  (Python FastAPI on Render, free plan)
 **What you need access to** (ask the project owner, Divyani, for each):
 1. The GitHub repo (collaborator access).
 2. The Atlassian dev site as an admin user (invite from `admin.atlassian.com`), so you can open Jira, Confluence and install the app.
-3. The Render service (invite to the Render team) so you can read logs and redeploy.
+3. **Render stays with the owner.** The workspace is a personal free one, which cannot add members. Ask Divyani for log lines or a redeploy when you need them, or run the backend locally for backend work (section 5 of the README covers local dev). You push to GitHub; the owner redeploys.
 4. The Forge app itself. To run `forge deploy` or `forge install` for this app ID, your Atlassian account must be allowed to manage it. Check the Atlassian developer console for how to add a contributor. If that is not possible, the owner runs the Forge commands and you do everything else.
 
 **Never ask for, paste, commit or share:** API tokens, passwords, `.env` files, the Forge Invocation Token. Use `forge login` interactively on your own machine.
@@ -246,7 +246,7 @@ Everything so far runs on the **development** environment. Judges need a **shari
 Do these only after section 6 is mostly green, in this order. Items marked **(parallel)** can be done by a second person at the same time.
 
 ### 7.1 Make the demo reliable (highest priority)
-- Keep the backend awake from the start of judging until results: either a paid always-on Render instance, or a keep-alive ping every ~10 minutes. The free plan sleeps and the first call takes about 50 seconds.
+- Keep the backend awake from the start of judging until results: either a paid always-on Render instance, or a free monitor (for example UptimeRobot) pinging `https://modelaudit-agent.onrender.com/health` every 5 minutes. Turn it on shortly before judging to stay inside Render's free monthly hours. The free plan sleeps and the first call takes about 50 seconds.
 - Render free also has a **disk that is wiped on every restart**. The backend saves tasks to `tasks.json` in `DATA_DIR`, but that only survives restarts on a paid disk or an external database. If you want it persistent, add a Render persistent disk and set `DATA_DIR`. Otherwise accept that a restart loses in-flight tasks.
 - Add a friendly "waking up, about a minute" message in the UI when the first backend call is slow.
 
@@ -267,6 +267,8 @@ Do these only after section 6 is mostly green, in this order. Items marked **(pa
 - Goal: get **one real live Teamwork Graph result** on camera. If the graph returns nothing on a fresh site, say so honestly in the video and keep the labelled fallback.
 
 ### 7.5 Demo video and Devpost text (parallel with 7.1 to 7.4)
+A full draft (description, technology explanation, judge testing steps, disclosures, a timed video script and the production runbook) is in `docs/SUBMISSION.md`. Do not rewrite it from scratch: tick the "Claims to verify" table there as you go.
+
 - Video: **under 5 minutes, public on YouTube**. Suggested ~4 min: problem in the first 20 seconds; the main flow (assign `@ModelAudit` -> diagnosis -> approve Option B -> subtasks and the Confluence changelog row); then about 30 seconds each for the earlier-incidents card, MCP/Advisor, Teamwork Graph, ledger, gadget. Use clean recording and captions.
 - Devpost form: category (Apps for Software Teams), the three bonus prizes, the installation link, the explanation of the main technology requirement, and honest disclosures: polling instead of push, backend hosted outside Atlassian on Render, synthetic demo data.
 - A draft lives in `docs/SUBMISSION.md`. Update it for the new features.
