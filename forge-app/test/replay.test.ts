@@ -31,3 +31,10 @@ test('every agent fetch in preview.ts is guarded so the replay build never calls
     assert.ok(negatedEarlyExit || positiveWrap, `guard looks inverted before: ${src.slice(m.index!, m.index! + 60)}`);
   }
 });
+
+test('the preview never hard-codes the agent as reachable', async () => {
+  const { readFileSync } = await import('node:fs');
+  const src = readFileSync(new URL('../static/ui/src/api/preview.ts', import.meta.url), 'utf8');
+  assert.ok(!/agent:\s*\{\s*reachable:\s*true/.test(src), 'agent.reachable must come from a real probe');
+  assert.match(src, /no agent is called/i);
+});

@@ -22,6 +22,16 @@ async function liveReport(id: string): Promise<DiagnosticReport> {
   return reports[id];
 }
 
+/** Replay: no agent is contacted, so say so. Local preview: a real health probe, never an assumed "reachable". */
+async function agentStatus(): Promise<IntegrationStatus['agent']> {
+  if (!shouldCallAgent(IS_REPLAY)) return { reachable: false, detail: 'public replay: no agent is called' };
+  try {
+    return { reachable: (await fetch(`${AGENT}/health`, { signal: AbortSignal.timeout(1500) })).ok };
+  } catch {
+    return { reachable: false, detail: 'local agent not running' };
+  }
+}
+
 function scenarioFor(summary: string): string {
   const s = summary.toLowerCase();
   return s.includes('churn') ? 'churnguard' : s.includes('credit') ? 'creditrank' : 'fraudshield';
@@ -155,7 +165,7 @@ export async function previewInvoke<T>(name: string, payload: Record<string, unk
       } as BlastRadiusView as T;
     case 'integrations.status':
       return {
-        agent: { reachable: true }, twg: { reachable: false, detail: 'preview mode: Teamwork Graph is not called' },
+        agent: await agentStatus(), twg: { reachable: false, detail: 'preview mode: Teamwork Graph is not called' },
         ledger: { entries: Object.keys(sims).length * 4, issues: Object.keys(sims).length, allValid: true },
       } as IntegrationStatus as T;
     case 'fleet.overview':

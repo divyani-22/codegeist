@@ -34,7 +34,7 @@ export function IntegrationsBar({ bridge }: { bridge: Bridge }) {
         <div className="ma-integration">
           <div className="ma-label">Assignable Agent</div>
           <div className="ma-row">{probe(s?.agent.reachable)}</div>
-          <div className="ma-caption">A2A 1.0 JSON-RPC, polling (push disabled)</div>
+          <div className="ma-caption">{s?.agent.detail ?? 'A2A 1.0 JSON-RPC, polling (push disabled)'}</div>
         </div>
         <div className="ma-integration">
           <div className="ma-label">Forge MCP Server</div>

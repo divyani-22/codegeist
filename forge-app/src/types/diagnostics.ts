@@ -299,7 +299,7 @@ export interface BlastRadiusView {
 }
 
 export interface IntegrationStatus {
-  agent: { reachable: boolean };
+  agent: { reachable: boolean; detail?: string };
   twg: { reachable: boolean; detail: string };
   ledger: { entries: number; issues: number; allValid: boolean };
 }
