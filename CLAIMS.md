@@ -16,6 +16,8 @@ Tiers: **tested** (an automated test in this repo covers it), **seen-in-preview*
 | The issue property is flat and small, is written after diagnosis and after approval, a failed write never fails the task, and the manifest indexes exactly the paths the builder emits with matching types | tested | `agent-backend/tests/test_badge.py` |
 | The Confluence byline text, Model Card detection, fail-neutral behaviour and manifest wiring | tested | `forge-app/test/byline.test.ts` |
 | Jira indexes the JQL aliases and the byline renders on a real Confluence site (the manifest passes Forge's offline validator only) | needs-deployed-site | `forge-app/manifest.yml` |
+| The workflow validator blocks a degraded, undecided incident, passes healthy, completed and unrelated issues, fails open without leaking errors, and is wired in the manifest | tested | `forge-app/test/workflowValidator.test.ts` |
+| The validator blocks a real Jira transition and Jira passes the issue key or id as assumed | needs-deployed-site | `forge-app/manifest.yml` |
 | The detector self-test endpoint runs the real engine on planted faults and is shipped in the Docker image | tested | `agent-backend/tests/test_selftest.py` |
 | The replay's recorded self-test equals the committed benchmark result | tested | `forge-app/test/selftestFixture.test.ts` |
 | Evidence receipts replay to the same result and reject edited data, thresholds or receipts | tested | `agent-backend/tests/test_receipt.py` |

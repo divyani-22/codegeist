@@ -94,6 +94,14 @@ modules:
         - { path: model, type: text, searchAlias: modelAuditModel }
         - { path: state, type: string, searchAlias: modelAuditState }
 
+  # Add this validator to a workflow transition in Jira (Project settings > Workflows > transition > Validators).
+  # It blocks the move while a ModelAudit incident is degraded and no remediation has been approved and run.
+  jira:workflowValidator:
+    - key: modelaudit-decision-validator
+      name: ModelAudit decision recorded
+      description: Blocks the transition while this issue's ML incident is degraded and no remediation has been approved.
+      function: decision-validator
+
   # Byline under every Confluence page title; the dynamic function keeps it neutral unless the page is a Model Card.
   confluence:contentBylineItem:
     - key: modelaudit-model-card-byline
@@ -199,6 +207,8 @@ modules:
       handler: gateTrigger.gate
     - key: byline-props
       handler: bylineProps.props
+    - key: decision-validator
+      handler: workflowValidator.validate
 
 resources:
   - key: modelaudit-ui
