@@ -20,7 +20,7 @@ def test_every_manifest_scope_is_explained_in_privacy_md():
 def test_readme_links_every_project_document():
     from pathlib import Path
     root = Path(__file__).resolve().parents[2]
-    readme = (root / "README.md").read_text()
+    readme = (root / "README.md").read_text(encoding="utf-8")
     for doc in ("CLAIMS.md", "SKILL.md", "PRIVACY.md", "TERMS.md", "SECURITY.md", "docs/SUBMISSION.md",
                 "docs/DEMO_SCRIPT.md", "docs/MARKETPLACE_LISTING.md", "JUDGES.md"):
         assert (root / doc).exists(), doc

@@ -2,7 +2,7 @@
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-TEXT = (ROOT / "docs" / "SUBMISSION.md").read_text()
+TEXT = (ROOT / "docs" / "SUBMISSION.md").read_text(encoding="utf-8")
 LOW = TEXT.lower()
 
 

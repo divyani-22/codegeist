@@ -27,4 +27,4 @@ def test_selftest_trials_are_capped(env):
 def test_dockerfile_ships_the_benchmarks_package_the_endpoint_imports():
     from pathlib import Path
 
-    assert "COPY benchmarks ./benchmarks" in (Path(__file__).resolve().parents[1] / "Dockerfile").read_text()
+    assert "COPY benchmarks ./benchmarks" in (Path(__file__).resolve().parents[1] / "Dockerfile").read_text(encoding="utf-8")

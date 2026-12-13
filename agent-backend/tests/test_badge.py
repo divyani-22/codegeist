@@ -40,7 +40,7 @@ def test_property_is_flat_typed_and_small():
 
 
 def test_manifest_indexes_exactly_what_the_builder_emits():
-    m = yaml.safe_load((ROOT / "forge-app/manifest.yml").read_text())
+    m = yaml.safe_load((ROOT / "forge-app/manifest.yml").read_text(encoding="utf-8"))
     mods = m["modules"]["jira:entityProperty"]
     assert len(mods) == 1 and mods[0]["propertyKey"] == PROPERTY_KEY and mods[0]["entityType"] == "issue"
     declared = {v["path"]: v for v in mods[0]["values"]}

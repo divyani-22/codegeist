@@ -2,7 +2,7 @@
 import re
 from pathlib import Path
 
-TEXT = (Path(__file__).resolve().parents[2] / "docs" / "DEMO_SCRIPT.md").read_text()
+TEXT = (Path(__file__).resolve().parents[2] / "docs" / "DEMO_SCRIPT.md").read_text(encoding="utf-8")
 
 
 def _secs(t):

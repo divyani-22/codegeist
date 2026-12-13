@@ -45,11 +45,11 @@ def test_missing_required_columns_is_exit_2(tmp_path, capsys):
 def test_json_summary_and_receipt_files(tmp_path):
     args = _write(tmp_path, _scenarios()[0])
     main(args + ["--json-out", str(tmp_path / "g.json"), "--receipt-out", str(tmp_path / "r.json"), "--summary-md", str(tmp_path / "s.md")])
-    g = json.loads((tmp_path / "g.json").read_text())
+    g = json.loads((tmp_path / "g.json").read_text(encoding="utf-8"))
     assert g["decision"] in {"ship", "block"} and "severity" in g and g["receipt_sha256"]
-    r = json.loads((tmp_path / "r.json").read_text())
+    r = json.loads((tmp_path / "r.json").read_text(encoding="utf-8"))
     assert r["receipt_sha256"] == g["receipt_sha256"]
-    assert "ModelAudit" in (tmp_path / "s.md").read_text()
+    assert "ModelAudit" in (tmp_path / "s.md").read_text(encoding="utf-8")
 
 
 def test_fail_on_critical_lets_warnings_through(tmp_path):
@@ -71,4 +71,4 @@ def test_na_region_does_not_cause_a_false_null_breach(tmp_path):
     sla = SCENARIOS["creditrank"].sla
     code = main(_write(tmp_path, "creditrank") + ["--min-precision", str(sla.min_precision), "--max-psi", str(sla.max_psi),
                                                    "--max-null-rate", str(sla.max_null_rate), "--json-out", str(tmp_path / "g.json")])
-    assert code == 0 and json.loads((tmp_path / "g.json").read_text())["sla_breaches"] == 0
+    assert code == 0 and json.loads((tmp_path / "g.json").read_text(encoding="utf-8"))["sla_breaches"] == 0

@@ -94,7 +94,7 @@ class Orchestrator:
         if not self._path or not self._path.exists():
             return
         try:
-            for d in json.loads(self._path.read_text()):
+            for d in json.loads(self._path.read_text(encoding="utf-8")):
                 d["state"] = TaskState(d["state"])
                 if d["state"] in (TaskState.WORKING, TaskState.SUBMITTED):
                     d["state"], d["note"] = TaskState.FAILED, "interrupted by restart"
@@ -111,7 +111,7 @@ class Orchestrator:
         try:
             self._path.parent.mkdir(parents=True, exist_ok=True)
             tmp = self._path.with_suffix(".tmp")
-            tmp.write_text(json.dumps([t.dump() for t in self._tasks.values()]))
+            tmp.write_text(json.dumps([t.dump() for t in self._tasks.values()]), encoding="utf-8")
             tmp.replace(self._path)
         except OSError:
             log.exception("could not persist tasks")

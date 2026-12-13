@@ -104,7 +104,7 @@ try {
   $venvPy = Join-Path $venv "Scripts\python.exe"
   Run "pip install" { & $venvPy -m pip install -q -r (Join-Path $backend "requirements.txt") pytest }
   Push-Location $backend
-  Run "backend pytest (expect 58 pass)" { & $venvPy -m pytest -q }
+  Run "backend pytest" { & $venvPy -m pytest -q }
   Pop-Location
 
   # ---------------------------------------------------------------- 5. local manifest app id
@@ -126,7 +126,7 @@ try {
   # ---------------------------------------------------------------- 6. node tests + lint
   Step "6. Forge tests and lint"
   Push-Location (Join-Path $root "forge-app")
-  Run "forge-app tests (expect 19 pass)" { npm test }
+  Run "forge-app tests" { npm test }
   $env:REMOTE_BASE_URL = $Backend
   Run "forge lint (expect 0 errors, 1 app.rovo warning)" { forge lint }
   Pop-Location

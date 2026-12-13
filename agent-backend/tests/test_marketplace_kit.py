@@ -2,8 +2,8 @@
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-COPY = (ROOT / "docs" / "MARKETPLACE_LISTING.md").read_text()
-TERMS = (ROOT / "TERMS.md").read_text()
+COPY = (ROOT / "docs" / "MARKETPLACE_LISTING.md").read_text(encoding="utf-8")
+TERMS = (ROOT / "TERMS.md").read_text(encoding="utf-8")
 
 
 def test_terms_cover_the_essentials():
