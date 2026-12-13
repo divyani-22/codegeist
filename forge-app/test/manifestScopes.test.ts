@@ -21,3 +21,9 @@ test('REMOTE_BASE_URL has a default that is a bare https domain URL', () => {
   assert.equal(u.protocol, 'https:');
   assert.ok(u.pathname === '/' && !u.search && !u.hash, 'no route path, query or fragment in a remote baseUrl');
 });
+
+test('connector icons are https URLs of the project repository, never a local path', () => {
+  const urls = [...m.matchAll(/^\s*(?:light|dark):\s*(\S+)\s*$/gm)].map((x) => x[1]);
+  assert.equal(urls.length, 2);
+  for (const u of urls) assert.match(u, /^https:\/\/raw\.githubusercontent\.com\/divyani-22\/codegeist\/main\/forge-app\/resources\/icons\/[\w-]+\.svg$/);
+});

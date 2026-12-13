@@ -134,9 +134,10 @@ modules:
   graph:connector:
     - key: modelaudit-models-connector
       name: ModelAudit
+      # Icons are fetched from the public GitHub repo; they break if that repo is made private, renamed or moved.
       icons:
-        light: https://raw.githubusercontent.com/madhavzanwar/codegeist-final/main/forge-app/resources/icons/modelaudit.svg
-        dark: https://raw.githubusercontent.com/madhavzanwar/codegeist-final/main/forge-app/resources/icons/modelaudit.svg
+        light: https://raw.githubusercontent.com/divyani-22/codegeist/main/forge-app/resources/icons/modelaudit.svg
+        dark: https://raw.githubusercontent.com/divyani-22/codegeist/main/forge-app/resources/icons/modelaudit.svg
       objectTypes:
         - atlassian:software-service
       capabilities:

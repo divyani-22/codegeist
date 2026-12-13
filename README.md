@@ -98,6 +98,8 @@ macOS/Linux: `./scripts/dev.sh`. This starts the agent on `:8000` (with the auth
 
 The order matters: the Forge app ID is needed by the backend, and the backend URL is needed by the Forge app.
 
+> **The app ID in `manifest.yml` is local-only.** In git the file keeps `# id: ...REPLACE...` as a commented placeholder. Whoever deploys writes the real ID in first (`scripts\setup.ps1` does it, or `forge register`) and must **never commit that change**. Before every `git pull`, run `git checkout -- forge-app/manifest.yml`, then add the ID again.
+
 1. **Register** (writes `app.id` into `forge-app/manifest.yml`):
    ```powershell
    cd forge-app
