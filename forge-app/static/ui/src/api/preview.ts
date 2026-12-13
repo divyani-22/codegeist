@@ -144,6 +144,7 @@ export async function previewInvoke<T>(name: string, payload: Record<string, unk
       return {
         agent: { reachable: true }, twg: { reachable: false, detail: 'preview mode: Teamwork Graph is not called' },
         ledger: { entries: Object.keys(sims).length * 4, issues: Object.keys(sims).length, allValid: true },
+        mcp: { appId: null },
       } as IntegrationStatus as T;
     case 'fleet.overview':
       return (await previewInvoke<ProjectOverview>('project.overview', {})) as T;

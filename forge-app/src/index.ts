@@ -1,4 +1,5 @@
 import Resolver from '@forge/resolver';
+import { getAppContext } from '@forge/api';
 import { kvs } from '@forge/kvs';
 import { backend, BackendError, type ModelCardPayload } from './services/backendClient';
 import { getIssue, findOpenIssuesForModel, listProjectIssueKeys } from './services/jiraService';
@@ -218,7 +219,9 @@ resolver.define('integrations.status', async (req) => {
       if (v && v.verification.entryCount) { ledgerIssues++; ledgerEntries += v.verification.entryCount; ledgerAllValid = ledgerAllValid && v.verification.valid; }
     }
   }
-  return { agent, twg, ledger: { entries: ledgerEntries, issues: ledgerIssues, allValid: ledgerAllValid } };
+  let appId: string | null = null;
+  try { appId = getAppContext().appAri.appId || null; } catch { /* older runtime: the UI shows the pattern instead */ }
+  return { agent, twg, ledger: { entries: ledgerEntries, issues: ledgerIssues, allValid: ledgerAllValid }, mcp: { appId } };
 });
 
 export const handler = resolver.getDefinitions();

@@ -40,8 +40,8 @@ def _key(key: str) -> str:
     return key
 
 
-def _state(orch: Orchestrator, key: str) -> dict:
-    t = orch.for_issue(key)
+def _state(orch: Orchestrator, key: str, creds=None) -> dict:
+    t = orch.restore(key, creds) if creds else orch.for_issue(key)
     if not t:
         return {"issueKey": key, "taskId": None, "state": "none", "report": None, "audit": [], "actions": []}
     return {"issueKey": key, "taskId": t.id, "state": t.state.value,
@@ -121,8 +121,9 @@ async def csv_json_report(body: CsvJson, _: FitClaims = Depends(require_fit)):
 
 
 @api.get("/issues/{key}/state")
-def issue_state(key: str, _: FitClaims = Depends(require_fit), orch: Orchestrator = Depends(get_orchestrator)):
-    return _state(orch, _key(key))
+def issue_state(key: str, request: Request, claims: FitClaims = Depends(require_fit),
+                orch: Orchestrator = Depends(get_orchestrator)):
+    return _state(orch, _key(key), creds_from(request, claims))
 
 
 @api.post("/issues/{key}/diagnose")
@@ -142,10 +143,10 @@ def diagnose(key: str, body: DiagnoseBody, request: Request, claims: FitClaims =
 @api.post("/issues/{key}/decision")
 def decision(key: str, body: DecisionBody, request: Request, claims: FitClaims = Depends(require_fit),
              orch: Orchestrator = Depends(get_orchestrator)):
-    t = orch.for_issue(_key(key))
+    creds = creds_from(request, claims)
+    t = orch.restore(_key(key), creds)
     if not t:
         raise HTTPException(404, "no analysis for this issue")
-    creds = creds_from(request, claims)
     approver = "a Jira user"  # never show the raw account id
     if creds:
         try:

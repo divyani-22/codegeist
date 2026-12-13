@@ -84,7 +84,7 @@ ModelAudit is built on Atlassian Forge and integrates with Jira, Confluence, Rov
 
 - The agent runs on a backend the team hosts (Render), outside Atlassian. Jira and Confluence data sent to it is processed there, and the install consent screen will show the egress.
 - Jira reads the agent's result by polling `GetTask`. Push-notification delivery is implemented and tested but switched off, because Atlassian's callback endpoint rejected every credential we tried.
-- On a free hosting plan the backend sleeps when idle, so the first call after a quiet period can take about a minute. Tasks are held in memory, so a restart loses in-flight tasks.
+- On a free hosting plan the backend sleeps when idle, so the first call after a quiet period can take about a minute. A task waiting for a human decision, and each finished task, is also saved on its Jira issue (as an issue property), so a restart does not lose it: the next panel view, panel approval or chat reply for that issue picks it up again. A task that is still mid-analysis when the server restarts is lost and has to be re-run.
 - The three demo scenarios use seeded synthetic datasets. The engine itself is general and accepts real data through the CSV upload.
 - The Teamwork Graph card shows the Teamwork Graph label only when the graph returned data; otherwise it says it is derived from Jira and the Model Card.
 - The audit ledger is tamper-**evident**, not tamper-proof: anyone with write access to the app's storage could rebuild a whole chain.

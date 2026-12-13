@@ -23,6 +23,12 @@ from .push_notifier import PushNotifier, validate_push_url
 from .remediation import ActionResult, execute_option, parse_decision
 
 log = logging.getLogger("modelaudit.orchestrator")
+# A copy of each waiting or finished task is kept on its Jira issue (an issue entity property), so a backend
+# restart or the free host going to sleep does not lose a task that is waiting for a human decision.
+TASK_PROPERTY = "modelaudit.task"
+SNAPSHOT_STATES = (TaskState.INPUT_REQUIRED, TaskState.COMPLETED, TaskState.FAILED, TaskState.CANCELED)
+MAX_SNAPSHOT_BYTES = 30_000  # Jira caps an entity property value at 32 KB
+RESTORE_MISS_TTL = 60.0  # seconds to remember "this issue has no saved task" so panel polls do not repeat the lookup
 ClientFactory = Callable[[Optional[Credentials]], Optional[AtlassianClient]]
 
 
@@ -86,6 +92,7 @@ class Orchestrator:
         self._by_issue: dict[str, str] = {}
         self._pool = ThreadPoolExecutor(max_workers=workers, thread_name_prefix="modelaudit")
         self._path = Path(settings.data_dir) / "tasks.json" if settings.data_dir else None
+        self._restore_misses: dict[str, float] = {}
         self._load()
 
     # ------------------------------------------------------------ persistence
@@ -114,6 +121,117 @@ class Orchestrator:
             tmp.replace(self._path)
         except OSError:
             log.exception("could not persist tasks")
+
+    # ------------------------------------------------- restart-safe copy in Jira
+    def _snapshot(self, t: TaskRecord) -> dict:
+        d = t.dump()
+        for k in ("history", "artifacts", "status_message"):  # rebuilt from the report on restore
+            d.pop(k, None)
+        d["v"] = 1
+        d["status_text"] = ((t.status_message or {}).get("parts") or [{}])[0].get("text", "")
+        d["audit"] = d["audit"][-40:]
+        if len(json.dumps(d)) > MAX_SNAPSHOT_BYTES:
+            d["audit"], d["precedent"] = d["audit"][-10:], None
+        if len(json.dumps(d)) > MAX_SNAPSHOT_BYTES and d.get("report"):
+            d["report"] = dict(d["report"], markdown="")
+        return d
+
+    def _save_to_jira(self, t: TaskRecord, creds: Optional[Credentials]) -> None:
+        """Best effort: a failure here is logged and never changes the task."""
+        if not t.issue_key or t.state not in SNAPSHOT_STATES:
+            return
+        try:
+            client = self.client_factory(creds)
+            if not client:
+                return
+            snap = self._snapshot(t)
+            if len(json.dumps(snap)) > MAX_SNAPSHOT_BYTES:
+                log.warning("task snapshot too large for a Jira issue property; not saved")
+                return
+            client.set_issue_property(t.issue_key, TASK_PROPERTY, snap)
+            self._restore_misses.pop(t.issue_key, None)
+        except Exception as e:
+            log.warning("could not save the task to its Jira issue: %s", type(e).__name__)
+            self._audit(t, "system", "Could not save a restart-safe copy to the Jira issue")
+
+    def restore(self, key: Optional[str], creds: Optional[Credentials]) -> Optional[TaskRecord]:
+        """The task for this issue: from memory, else rebuilt from the copy saved on the Jira issue."""
+        if not key or not ISSUE_KEY.match(str(key)):
+            return None
+        t = self.for_issue(key)
+        if t or not creds:
+            return t
+        import time
+        if time.time() - self._restore_misses.get(key, 0.0) < RESTORE_MISS_TTL:
+            return None
+        try:
+            client = self.client_factory(creds)
+            snap = client.get_issue_property(key, TASK_PROPERTY) if client else None
+        except Exception as e:
+            log.warning("could not read the saved task from Jira: %s", type(e).__name__)
+            return None
+        if not snap:
+            self._restore_misses[key] = time.time()
+            return None
+        try:
+            t = self._from_snapshot(key, snap)
+        except Exception as e:
+            log.warning("ignoring an unreadable saved task on %s: %s", key, type(e).__name__)
+            self._restore_misses[key] = time.time()
+            return None
+        with self._lock:
+            if (current := self.for_issue(key)):  # another request restored it first
+                return current
+            self._tasks[t.id] = t
+            self._by_issue[key] = t.id
+            self._persist()
+        log.info("restored task for %s from Jira (state=%s)", key, t.state.value)
+        return t
+
+    def _from_snapshot(self, key: str, s: dict) -> TaskRecord:
+        if not isinstance(s, dict) or s.get("v") != 1 or s.get("issue_key") != key:
+            raise ValueError("snapshot does not belong to this issue")
+        state = TaskState(s["state"])
+        if state not in SNAPSHOT_STATES:
+            raise ValueError("snapshot state cannot be restored")
+        tid, ctx = str(s.get("id") or ""), str(s.get("context_id") or "")
+        if not (0 < len(tid) <= 64 and 0 < len(ctx) <= 128):
+            raise ValueError("bad ids")
+        report = DiagnosticReport(**s["report"]) if s.get("report") else None  # validates the stored report
+        if state == TaskState.INPUT_REQUIRED and not report:
+            raise ValueError("a waiting task needs its report")
+        dict_or_none = lambda v: v if isinstance(v, dict) else None
+        list_of_dicts = lambda v: [x for x in v if isinstance(x, dict)] if isinstance(v, list) else []
+        t = TaskRecord(id=tid, context_id=ctx, state=state, issue_key=key,
+                       updated=str(s.get("updated") or now()),
+                       project_key=s.get("project_key") if isinstance(s.get("project_key"), str) else None,
+                       model_card=dict_or_none(s.get("model_card")), report=report.model_dump() if report else None,
+                       precedent=dict_or_none(s.get("precedent")), audit=list_of_dicts(s.get("audit")),
+                       decision=s.get("decision") if isinstance(s.get("decision"), str) else None,
+                       actions=list_of_dicts(s.get("actions")), source=str(s.get("source") or "a2a"),
+                       note=str(s.get("note") or ""))
+        meta = None
+        if report:
+            if report.markdown:
+                t.artifacts = [self._report_artifact(report)]
+            if state == TaskState.INPUT_REQUIRED:
+                meta = self._report_meta(report)
+        text = self._prompt(report, t.precedent) if state == TaskState.INPUT_REQUIRED else str(s.get("status_text") or "")
+        msg = agent_message(t.id, t.context_id, [text_part(text)])
+        if meta:
+            msg["metadata"] = meta
+        t.status_message, t.history = msg, [msg]
+        self._audit(t, "system", "Restored from the Jira issue after a server restart")
+        return t
+
+    @staticmethod
+    def _report_artifact(report: DiagnosticReport) -> dict:
+        return {"artifactId": f"report-{report.report_id}", "name": "ModelAudit diagnostic report",
+                "description": "Drift, cohort and SLA analysis", "parts": [text_part(report.markdown)]}
+
+    @staticmethod
+    def _report_meta(report: DiagnosticReport) -> dict:
+        return {"modelaudit": {"options": [o.id for o in report.options], "healthScore": report.health.score}}
 
     # -------------------------------------------------------------- helpers
     def _audit(self, t: TaskRecord, actor: str, event: str) -> None:
@@ -250,10 +368,9 @@ class Orchestrator:
                 self._audit(t, "agent", f"Searched Jira and Confluence for earlier incidents: {n} incident(s), "
                                         f"{len(t.precedent['pages'])} related page(s)")
             self._audit(t, "agent", "Awaiting human decision")
-            art = {"artifactId": f"report-{report.report_id}", "name": "ModelAudit diagnostic report",
-                   "description": "Drift, cohort and SLA analysis", "parts": [text_part(report.markdown)]}
-            self._set(t, TaskState.INPUT_REQUIRED, self._prompt(report, t.precedent), [art],
-                      {"modelaudit": {"options": [o.id for o in report.options], "healthScore": report.health.score}})
+            self._set(t, TaskState.INPUT_REQUIRED, self._prompt(report, t.precedent), [self._report_artifact(report)],
+                      self._report_meta(report))
+            self._save_to_jira(t, creds)
         except Exception as e:  # never leave a task stuck in `working`
             log.exception("diagnostics failed")
             self._audit(t, "system", f"Diagnostics failed: {type(e).__name__}")
@@ -313,9 +430,11 @@ class Orchestrator:
             ok = sum(r.ok for r in results)
             summary = "\n".join(f"- {r.line()}" for r in results)
             if client and results and ok == 0:
-                return self._set(t, TaskState.FAILED, f"Option **{option.title}** was approved but every action failed:\n{summary}")
+                self._set(t, TaskState.FAILED, f"Option **{option.title}** was approved but every action failed:\n{summary}")
+                return self._save_to_jira(t, creds)
             self._audit(t, "system", "Task completed")
             self._set(t, TaskState.COMPLETED, f"**{option.title}** approved by {approver}.\n\n{summary}")
+            self._save_to_jira(t, creds)
         except Exception as e:
             log.exception("execution failed")
             self._set(t, TaskState.FAILED, f"Remediation failed: {e}")

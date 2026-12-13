@@ -91,6 +91,19 @@ class AtlassianClient:
         self._req("PUT", f"{self.c.jira}/rest/api/3/issue/{self.check_key(key)}",
                   json={"update": {"labels": [{"add": l} for l in labels]}})
 
+    def get_issue_property(self, key: str, prop: str) -> Optional[Any]:
+        """Value of a Jira issue entity property, or None when it is not set."""
+        url = f"{self.c.jira}/rest/api/3/issue/{self.check_key(key)}/properties/{prop}"
+        r = self.http.request("GET", url, headers={"Authorization": f"Bearer {self.c.token}", "Accept": "application/json"})
+        if r.status_code == 404:
+            return None
+        if r.status_code >= 400:
+            raise AtlassianError(f"GET issue property -> {r.status_code}: {r.text[:200]}")
+        return (r.json() or {}).get("value")
+
+    def set_issue_property(self, key: str, prop: str, value: Any) -> None:
+        self._req("PUT", f"{self.c.jira}/rest/api/3/issue/{self.check_key(key)}/properties/{prop}", json=value)
+
     def add_comment(self, key: str, *lines: str) -> None:
         self._req("POST", f"{self.c.jira}/rest/api/3/issue/{self.check_key(key)}/comment", json={"body": adf_paragraphs(*lines)})
 

@@ -78,15 +78,56 @@ def test_forge_oauth_token_only_goes_to_atlassian_hosts():
     assert "authorization" not in sent[1].headers and "authorization" not in sent[2].headers
 
 
-def test_forge_token_scheme_requested_by_jira_is_honoured():
+def test_forge_token_is_sent_as_bearer_even_when_jira_advertises_forgetoken():
+    # Atlassian: "The Authorization header carries the selected app user or app system token as a Bearer value."
     sent, n = _capture()
     cfg = {"url": "https://a2a.atlassian.com/v1/forge/callback/push/x", "authentication": {"scheme": "ForgeToken"}}
     n.notify(cfg, TASK, True, forge_oauth_token=("SYS", "USER"))
-    assert sent[0].headers["authorization"] == "ForgeToken SYS"
+    assert sent[0].headers["authorization"] == "Bearer SYS"
     sent2, n2 = _capture()
     n2.notify({"url": "https://hooks.attacker.io/h", "authentication": {"scheme": "ForgeToken"}}, TASK, True,
               forge_oauth_token=("SYS", "USER"))
     assert "authorization" not in sent2[0].headers
+
+
+def _replying(*codes, headers=None):
+    sent, codes = [], list(codes)
+
+    def handler(req: httpx.Request):
+        sent.append(req)
+        return httpx.Response(codes.pop(0) if codes else 200, headers=headers or {})
+    return sent, PushNotifier(retries=3, backoff=0, client=httpx.Client(transport=httpx.MockTransport(handler)))
+
+
+def test_a_rejected_token_is_not_retried_with_the_other_token_type():
+    sent, n = _replying(401)
+    assert n.notify({"url": "https://a2a.atlassian.com/cb"}, TASK, True, forge_oauth_token=("SYS", "USER")) is False
+    assert len(sent) == 1 and sent[0].headers["authorization"] == "Bearer SYS"
+
+
+def test_only_429_502_503_are_retried():
+    for code in (400, 403, 415):
+        sent, n = _replying(code)
+        assert n.notify({"url": "https://a2a.atlassian.com/cb"}, TASK, True, forge_oauth_token="SYS") is False
+        assert len(sent) == 1
+    sent, n = _replying(429, 503, 202, headers={"retry-after": "0"})
+    assert n.notify({"url": "https://a2a.atlassian.com/cb"}, TASK, True, forge_oauth_token="SYS") is True
+    assert len(sent) == 3
+
+
+def test_callback_body_is_a_status_update_stream_response():
+    sent, n = _capture()
+    n.notify({"url": "https://a2a.atlassian.com/cb"}, TASK, True, forge_oauth_token="SYS")
+    body = json.loads(sent[0].content)
+    assert body == {"statusUpdate": {"taskId": "t1", "contextId": "c1", "status": {"state": "TASK_STATE_COMPLETED"}}}
+    assert sent[0].headers["content-type"] == "application/json"
+
+
+def test_agent_card_push_flag_follows_settings():
+    from app.a2a.agent_card import build_agent_card
+    from app.config import Settings
+    assert build_agent_card(Settings(forge_app_id="x"))["capabilities"]["pushNotifications"] is False
+    assert build_agent_card(Settings(forge_app_id="x", push_notifications=True))["capabilities"]["pushNotifications"] is True
 
 
 def test_caller_registered_credentials_take_precedence():

@@ -41,19 +41,30 @@ export const TWG_QUERIES = {
     name: 'modelAudit_echo',
     text: 'query modelAudit_echo { echo }',
   },
+  // Shape from Atlassian's curated-query docs: results come back as `edges { node }`, team fields sit behind
+  // `... on AtlassianTeam`, and `userId` is an identity ARI (see userAri). Only `id` and `displayName` are
+  // requested: asking for a field the type does not have fails the whole query.
   userTeams: {
     name: 'modelAudit_userTeams',
     text: `query modelAudit_userTeams($userId: ID!) {
   atlassianUserInTeams(userId: $userId, first: ${TWG_MAX_PAGE}) {
-    nodes { id displayName members { totalCount } }
+    edges { node { ... on AtlassianTeam { id displayName } } }
+    pageInfo { hasNextPage }
   }
 }`,
   },
 } as const;
 
+/** Curated queries take user ids as identity ARIs, not bare Jira account ids. */
+export function userAri(accountId: string): string {
+  const id = String(accountId).trim();
+  return id.startsWith('ari:cloud:identity::user/') ? id : `ari:cloud:identity::user/${id}`;
+}
+
 const asList = (v: any): any[] => (Array.isArray(v?.nodes) ? v.nodes : Array.isArray(v?.edges) ? v.edges.map((e: any) => e?.node).filter(Boolean) : []);
 
 export function parseTeams(res: TwgResponse | null | undefined): OwningTeam[] {
+  // Partial data next to errors (for example nodes that failed with a 403) is never trusted as live.
   if (!res || (res.errors && res.errors.length) || !res.data) return [];
   const teams = asList(res.data.atlassianUserInTeams).map((n: any) => n?.team ?? n);
   const out: OwningTeam[] = [];

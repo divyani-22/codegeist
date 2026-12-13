@@ -82,7 +82,7 @@ agent-backend/  (Python FastAPI on Render, free plan)
 | Jira project for demos | "ML Incidents", key **MI** |
 | Forge app ID | `68065da4-dde1-4f4d-9cc4-92ed095e0988` (not a secret; see the manifest rule in section 8) |
 | Backend | Render, free plan, service `modelaudit-agent`, `https://modelaudit-agent.onrender.com` |
-| Render environment variables | `ENVIRONMENT=production`, `FORGE_APP_ID`, `PUBLIC_BASE_URL`. `PUSH_FIT_FALLBACK` may exist and can be deleted (harmless) |
+| Render environment variables | `ENVIRONMENT=production`, `FORGE_APP_ID`, `PUBLIC_BASE_URL`. `PUSH_FIT_FALLBACK` is no longer read and can be deleted. `PUSH_NOTIFICATIONS=true` only when push is turned on (README, "Turning on instant updates") |
 | Forge environment in use | `development` only. **Production has never been deployed.** |
 
 **What you need access to** (ask the project owner, Divyani, for each):
@@ -104,7 +104,7 @@ agent-backend/  (Python FastAPI on Render, free plan)
    - The user's ISP DNS refused `*.cdn.prod.atlassian-dev.net`, so the Custom UI showed "Handshake timeout". Fix: set Windows DNS to 1.1.1.1 and 8.8.8.8.
    - Confluence v1 page-create returns **410 Gone**. We use the v2 API.
    - Forge only forwards OAuth tokens to the backend if the **`endpoint` module itself** has an `auth` block. This is in the manifest now.
-   - Atlassian's push-callback endpoint always answered 401. We turned push off (`pushNotifications: false`); Jira **polls** `GetTask`. The push code is still in the repo, tested and disabled.
+   - Atlassian's push-callback endpoint always answered 401. We turned push off (`pushNotifications: false`); Jira **polls** `GetTask`. The push code is still in the repo, tested and disabled. Dec 12: the likely cause was found in Atlassian's docs (missing `read:app-system-token` / `read:app-user-token` scopes, `ForgeToken` instead of `Bearer`, and trying several tokens). Fixed in code and manifest; still needs one live test, see README "Turning on instant updates".
    - Jira follow-up replies arrive without a task ID or issue key. The backend resolves the issue and resumes the waiting task.
 5. **Phase B upgrades (pushed, deployed to development):**
    - Forge MCP server (`rovo:mcp`, 3 actions), the `ml-drift-forensics` skill, and a companion `rovo:agent` ("ModelAudit Advisor").
@@ -213,7 +213,7 @@ Nobody has verified these on the real site yet. Work in this order. For each ite
 - [ ] **Platform Integrations Status** bar on the Control Room: four pillars with real probes. "Assignable Agent" must be Reachable, "Teamwork Graph API" shows the real probe result, the ledger shows the real entry count.
 - [ ] **Dashboard gadget**: Jira -> Dashboards -> create or open a dashboard -> **Add gadget** -> "ModelAudit Fleet Health". Expect mean health ring, SLA breaches, open drift tickets and the model list with `CRITICAL DRIFT` / `MODERATE DRIFT` / `HEALTHY` lozenges and ticket links. Check it in a narrow (half-width) column: no scrollbars.
 - [ ] **ModelAudit Advisor** (Rovo Chat): open Rovo Chat, pick **ModelAudit Advisor**, ask "Diagnose Jira issue MI-3", "What SLA does the FraudShield Model Card set?" and "Verify the audit ledger for MI-3". Confirm each tool call works and that it never claims to have changed anything.
-- [ ] **MCP server**: find out how to connect the `ModelAudit MCP` server in Rovo Studio and, if possible, from an IDE client. The endpoint pattern shown in the Control Room card (`https://mcp.atlassian.com/forge/<app-uuid>`) and the `claude mcp add` command are **unverified placeholders**. Find the real steps in the Forge docs and report them, then fix the card text and README.
+- [ ] **MCP server**: find out how to connect the `ModelAudit MCP` server in Rovo Studio and, if possible, from an IDE client. Dec 12: the endpoint and steps are now taken from Atlassian's guide (README "Connect the MCP server") and the Control Room card shows the real app id. Still to do: try it once on the dev site.
 - [ ] **Rovo not enabled**: on a site without Rovo, check the issue panel still works alone (Run diagnostics, approve A/B/C). Judges may test this way.
 
 ### 6.4 Production, sharing and a fresh-judge test (required for submission)
@@ -247,12 +247,13 @@ Do these only after section 6 is mostly green, in this order. Items marked **(pa
 
 ### 7.1 Make the demo reliable (highest priority)
 - Keep the backend awake from the start of judging until results: either a paid always-on Render instance, or a free monitor (for example UptimeRobot) pinging `https://modelaudit-agent.onrender.com/health` every 5 minutes. Turn it on shortly before judging to stay inside Render's free monthly hours. The free plan sleeps and the first call takes about 50 seconds.
-- Render free also has a **disk that is wiped on every restart**. The backend saves tasks to `tasks.json` in `DATA_DIR`, but that only survives restarts on a paid disk or an external database. If you want it persistent, add a Render persistent disk and set `DATA_DIR`. Otherwise accept that a restart loses in-flight tasks.
+- Render free also has a **disk that is wiped on every restart**. The backend saves tasks to `tasks.json` in `DATA_DIR`, but that only survives restarts on a paid disk or an external database. Since Dec 12 the backend also saves every waiting or finished task on its Jira issue (issue property `modelaudit.task`) and rebuilds it after a restart when the panel, a panel approval or a chat reply for that issue arrives. Still lost: a task that was mid-analysis at the restart, and a Jira `GetTask` poll that names only a task id the restarted server has never seen. A Render persistent disk with `DATA_DIR` is now optional.
 - Add a friendly "waking up, about a minute" message in the UI when the first backend call is slow.
 
 ### 7.2 `app.rovo` manifest field (deadline: 5 Jan 2027)
 `forge lint` warns: "The `app.rovo` field is now required when using `rovo:skill` or `rovo:mcp` modules. Update your manifest before 5 Jan 2027 to avoid future deployment failures."
 - The installed CLI schema (and every published `@forge/manifest` up to 13.10.0 and the 13.11 pre-release) **rejects** `app.rovo`, so adding a guessed block can break `forge lint` and `forge deploy`. **Do not guess.**
+- Dec 12: the exact syntax is now in Atlassian's manifest reference (`tag` up to 8 characters, `description` up to 100, `keywords` together up to 50). A ready block is in README. 13.10.0 and 13.11.0-next.4 still reject it, so it is not in the manifest yet.
 - Find the exact syntax in the Forge manifest reference (`developer.atlassian.com`, the `app` entry) or the Forge changelog, test it on a copy of the manifest with `forge lint`, then add it. Update the README note that currently says it is not set.
 - Practical safety: get the production deploy and sharing link done **before 5 Jan 2027** so judges install a version that already exists.
 
@@ -262,7 +263,7 @@ Do these only after section 6 is mostly green, in this order. Items marked **(pa
 - Optional only if time allows: rank the remediation options using earlier outcomes. Keep it to recorded facts. **Never claim a past decision "worked"** unless Jira data says so.
 
 ### 7.4 Teamwork Graph (parallel, after reading the Forge docs)
-- The curated query `atlassianUserInTeams` and its fields in `forge-app/src/services/teamworkGraphParser.ts` are a best guess. Check the real schema in the Forge Teamwork Graph docs, fix the query, and extend the unit tests.
+- Dec 12: the curated query was fixed to the documented shape: `userId` is now an identity ARI (`ari:cloud:identity::user/<accountId>`, it was a bare account id), results are read from `edges { node { ... on AtlassianTeam { id displayName } } }` (it asked for `nodes` and `members.totalCount`, which the docs do not list), and the reporter is tried when the assignee (often the agent) has no teams. Still to do on the live site: create an Atlassian team with the demo reporter in it and check the blue lozenge appears. Original note: the curated query `atlassianUserInTeams` and its fields in `forge-app/src/services/teamworkGraphParser.ts` were a best guess. Check the real schema in the Forge Teamwork Graph docs, fix the query, and extend the unit tests.
 - The brief allows only curated queries with `first` at most 25 and a valid operation name (`<prefix3+>_<op4+>`, for example `modelAudit_userTeams`). Do not use raw `cypherQuery`, and do not use `confluencePageOwners` or `confluencePageContributors` (known to return null nodes in Preview). The tests in `forge-app/test/teamworkGraph.test.ts` enforce this.
 - Goal: get **one real live Teamwork Graph result** on camera. If the graph returns nothing on a fresh site, say so honestly in the video and keep the labelled fallback.
 
@@ -308,8 +309,8 @@ A full draft (description, technology explanation, judge testing steps, disclosu
 | Question | Answer |
 |---|---|
 | Devpost submission deadline (with timezone) | _read it from the live page and write it here_ |
-| Exact `app.rovo` syntax and limits | |
-| Real MCP endpoint and client setup steps | |
+| Exact `app.rovo` syntax and limits | `tag` (max 8), `description` (max 100), `keywords` (max 50 total). Block in README. Not accepted by @forge/manifest 13.10.0 or 13.11.0-next.4 yet (Dec 12) |
+| Real MCP endpoint and client setup steps | `https://mcp.atlassian.com/forge/<app-uuid>`, admin turns tools on under Connected apps; steps in README "Connect the MCP server" (Dec 12) |
 | Which Forge environment the sharing link installs | |
 | Why `egress: FETCH_BACKEND_SIDE` showed as "removed" in the lint output | |
 | Whether the Teamwork Graph curated query returns data on a Standard+ trial site | |

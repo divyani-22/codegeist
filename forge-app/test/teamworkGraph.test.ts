@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { TWG_MAX_PAGE, TWG_OPERATION_NAME, TWG_QUERIES, buildBlastRadius, errorDetail, isConnected, parseTeams } from '../src/services/teamworkGraphParser.ts';
+import { TWG_MAX_PAGE, TWG_OPERATION_NAME, TWG_QUERIES, buildBlastRadius, errorDetail, isConnected, parseTeams, userAri } from '../src/services/teamworkGraphParser.ts';
 
 const people = { assignee: { accountId: 'a1', displayName: 'Asha' }, reporter: { accountId: 'a1', displayName: 'Asha' }, modelCardOwner: 'Fraud ML Team' };
 
@@ -60,4 +60,25 @@ test('HTTP 200 carrying GraphQL errors (DataFetchingException) is treated as not
   const partial = { data: { atlassianUserInTeams: { nodes: [{ displayName: 'Ghost' }] } }, errors: [{ message: 'partial failure' }] };
   assert.deepEqual(parseTeams(partial), []);
   assert.equal(buildBlastRadius({ reachable: isConnected(partial), detail: 'x', teams: parseTeams(partial) }, people).source, 'jira-fallback');
+});
+
+test('teams query matches the documented curated shape (edges/node, AtlassianTeam, no guessed fields)', () => {
+  const q = TWG_QUERIES.userTeams.text;
+  assert.match(q, /atlassianUserInTeams\(userId: \$userId, first: 25\)/);
+  assert.match(q, /edges \{ node \{ \.\.\. on AtlassianTeam \{ id displayName \} \} \}/);
+  assert.doesNotMatch(q, /nodes|members|totalCount/);
+  const res = { data: { atlassianUserInTeams: { edges: [{ node: { id: 'ari:cloud:identity::team/t1', displayName: 'Fraud ML' } }, { node: {} }], pageInfo: { hasNextPage: false } } } };
+  assert.deepEqual(parseTeams(res), [{ name: 'Fraud ML', memberCount: null }]);
+});
+
+test('user ids are sent as identity ARIs', () => {
+  assert.equal(userAri('712020:abc'), 'ari:cloud:identity::user/712020:abc');
+  assert.equal(userAri('ari:cloud:identity::user/712020:abc'), 'ari:cloud:identity::user/712020:abc');
+});
+
+test('nodes that failed with a 403 next to good ones are not shown as live', () => {
+  const res = { data: { atlassianUserInTeams: { edges: [{ node: { displayName: 'Fraud ML' } }, { node: null }] } },
+    errors: [{ message: 'teamsV2 status code is: 403' }] };
+  assert.deepEqual(parseTeams(res), []);
+  assert.equal(errorDetail(res, 200), 'teamsV2 status code is: 403');
 });

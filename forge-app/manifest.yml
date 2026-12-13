@@ -197,3 +197,7 @@ permissions:
     - read:graph:user:atlassian
     - read:graph:team:atlassian
     - storage:app
+    # Token-access scopes. Atlassian requires the matching one before Jira accepts a push callback signed with the
+    # app system / app user token (its callback endpoint answers 401 without it). Needed for pushNotifications: true.
+    - read:app-system-token
+    - read:app-user-token

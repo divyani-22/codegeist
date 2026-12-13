@@ -4,8 +4,10 @@ import type { Bridge } from '../api/forgeBridge';
 import { StatusLozenge } from './StatusLozenge';
 import { ExternalLink } from './ExternalLink';
 
-const MCP_URL = 'https://mcp.atlassian.com/forge/<app-uuid>';
-const CLAUDE_CMD = 'claude mcp add --transport http modelaudit https://mcp.atlassian.com/forge/<app-uuid>';
+// Endpoint and command from Atlassian's "Build a Rovo MCP hello world app" guide.
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const mcpUrl = (appId?: string | null) => `https://mcp.atlassian.com/forge/${appId && UUID.test(appId) ? appId : '<app-uuid>'}`;
+const claudeCmd = (url: string) => `claude mcp add --transport http modelaudit ${url}`;
 
 function Copy({ text, label }: { text: string; label: string }) {
   const [done, setDone] = useState(false);
@@ -26,6 +28,9 @@ export function IntegrationsBar({ bridge }: { bridge: Bridge }) {
     return () => { live = false; };
   }, [bridge]);
 
+  const appId = s?.mcp?.appId && UUID.test(s.mcp.appId) ? s.mcp.appId : null;
+  const MCP_URL = mcpUrl(appId);
+  const CLAUDE_CMD = claudeCmd(MCP_URL);
   const probe = (ok: boolean | undefined) => (s ? (ok ? <StatusLozenge tone="success">Reachable</StatusLozenge> : <StatusLozenge tone="warning">Not reachable</StatusLozenge>) : <StatusLozenge tone="neutral">{failed ? 'Unknown' : 'Checking'}</StatusLozenge>);
   return (
     <section className="ma-card" aria-label="Platform integrations status" style={{ marginBottom: 24 }}>
@@ -61,7 +66,8 @@ export function IntegrationsBar({ bridge }: { bridge: Bridge }) {
         </div>
       </div>
       <div className="ma-card__body ma-caption" style={{ borderTop: '1px solid var(--ds-border)' }}>
-        Replace <span className="ma-mono">&lt;app-uuid&gt;</span> with this app's id. The endpoint pattern is not verified here; confirm it in <ExternalLink href="https://developer.atlassian.com/platform/forge/">the Forge docs</ExternalLink>.
+        {appId ? null : <>Replace <span className="ma-mono">&lt;app-uuid&gt;</span> with this app's id (from <span className="ma-mono">app.id</span> in the manifest). </>}
+        To use the MCP tools outside Rovo, a site admin first turns them on in Atlassian Administration: Apps, Sites, this site, Connected apps, ModelAudit, Tools. Then add the endpoint to your MCP client and sign in when it asks. In Claude Code, run the command above, then <span className="ma-mono">/mcp</span>. Steps from <ExternalLink href="https://developer.atlassian.com/platform/forge/build-a-hello-world-rovo-mcp/">Atlassian's guide</ExternalLink>.
       </div>
     </section>
   );

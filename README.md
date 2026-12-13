@@ -104,7 +104,7 @@ The order matters: the Forge app ID is needed by the backend, and the backend UR
    * **Render:** New + → Blueprint → this repo (`render.yaml`). Set `FORGE_APP_ID` and `PUBLIC_BASE_URL` (your `https://….onrender.com`).
    * **Railway:** New project → this repo → root directory `agent-backend` (uses the `Dockerfile`). Variables: `ENVIRONMENT=production`, `FORGE_APP_ID`, `PUBLIC_BASE_URL`.
    * Check `https://<your-url>/health` and `/.well-known/agent-card.json`.
-   * Use an always-on instance; a sleeping free instance makes Jira's first call time out. Task state is in memory by default (set `DATA_DIR` to a persistent disk to keep it across restarts).
+   * Use an always-on instance; a sleeping free instance makes Jira's first call time out. Task state is in memory, plus a copy of every waiting or finished task on its Jira issue (issue property `modelaudit.task`), so a restart or a sleeping free instance does not lose a task waiting for approval. `DATA_DIR` on a persistent disk is optional extra safety.
 4. **Build the UI, point the app at the backend, deploy, install on Jira *and* Confluence:**
    ```powershell
    cd forge-app\static\ui; npm install; npm run build; cd ..\..
@@ -142,7 +142,7 @@ The issue panel works on its own, so you can verify everything even before Rovo 
 1. **Install.** Use the app's sharing link on a Rovo-enabled site (a Standard+ trial, or a site made with `forge site provision`). Jira and Confluence both need the app installed.
 2. **Seed.** In a Jira project open **ModelAudit** in the sidebar and click **Seed Demo Workspace**. It creates three Model Cards and three issues; clicking again duplicates nothing.
 3. **Bonus track 1: Assignable agent.** Open the FraudShield issue and assign it to **ModelAudit** (or press *Run diagnostics* in the panel). It stops at `INPUT REQUIRED` with Options A / B / C. Reply `Proceed with Option B`, or press the button in the panel. Subtasks, a label, an attachment and a changelog row appear.
-4. **Bonus track 2: Forge MCP.** In Rovo Chat pick **ModelAudit Advisor** and ask "Diagnose Jira issue MI-3". The same three tools (`get-model-diagnostics`, `get-model-card-sla`, `verify-audit-ledger`) are exposed by the **ModelAudit MCP** server for Rovo Studio or an IDE; take the endpoint and setup steps from the Forge docs (the Control Room card shows a placeholder pattern).
+4. **Bonus track 2: Forge MCP.** In Rovo Chat pick **ModelAudit Advisor** and ask "Diagnose Jira issue MI-3". The same three tools (`get-model-diagnostics`, `get-model-card-sla`, `verify-audit-ledger`) are exposed by the **ModelAudit MCP** server for Rovo Studio or an IDE; to connect an outside client, follow "Connect the MCP server" below.
 5. **Bonus track 3: Teamwork Graph.** In the issue panel open **Blast Radius & Owners**. A blue `TEAMWORK GRAPH` lozenge means the data came from the graph. If the graph returns nothing, the card says it was derived from Jira and shows why; it never labels fallback data as live.
 6. **SHA-256 audit ledger.** Open *SLA & audit log*, press **Verify Integrity**, and look for `CHAIN VERIFIED · SHA-256`.
 7. **Dashboard gadget.** On a Jira dashboard choose *Add gadget* and add **ModelAudit Fleet Health**.
@@ -153,16 +153,42 @@ Requirement: this manifest uses `rovo:agent.skills` and `rovo:skill.source`, whi
 
 * The ledger chains `entryHash = SHA-256(index|timestamp|issueKey|actor|eventType|payloadHash|prevHash)` from a genesis hash of 64 zeros. It is tamper-**evident** (any edit, removal or reorder fails verification), not tamper-proof: someone with write access to the app's storage could rebuild a whole chain.
 * Events come from state the Forge side observes, so an agent run nobody opens in the panel is recorded the next time it is viewed or when an MCP tool reads the issue state.
-* The Teamwork Graph query is best-effort against a schema that is still evolving; the manifest declares `read:graph:user:atlassian` and `read:graph:team:atlassian`, both in the Teamwork Graph scope list shipped with `@forge/manifest` 13.10.0 (they may ask admins for org-wide read access).
-* `app.rovo` (tag, description, keywords) is **not** in the manifest schema of any `@forge/manifest` release up to 13.10.0 (bundled in CLI 16.1.0): validation fails with "app should NOT have additional property 'rovo'". It is therefore not set, because it would block `forge lint` and `forge deploy`. Re-check it when Atlassian publishes the schema.
+* The Teamwork Graph teams query follows the shape in Atlassian's curated-query docs (`atlassianUserInTeams` with an identity ARI, `edges { node { ... on AtlassianTeam { id displayName } } }`) and checks the assignee, then the reporter, because an incident assigned to the agent has an assignee with no teams. It only returns teams that exist in the site's Atlassian Teams; to show live data, create a team there and add the person who reports the demo incident. The graph is still in Preview, so treat it as best-effort; the manifest declares `read:graph:user:atlassian` and `read:graph:team:atlassian`, both in the Teamwork Graph scope list shipped with `@forge/manifest` 13.10.0 (they may ask admins for org-wide read access).
+* `app.rovo` (tag, description, keywords) is **not** in the manifest schema of any `@forge/manifest` release up to 13.10.0 (bundled in CLI 16.1.0) or the 13.11.0-next.4 pre-release (rechecked Dec 12, 2026): validation fails with "app should NOT have additional property 'rovo'". It is therefore not set, because it would block `forge lint` and `forge deploy`. The block is ready below; add it once a CLI release accepts it. Atlassian enforces it from 5 Jan 2027 for **new** deployments, so deploy the version judges use before then.
+
+```yaml
+app:
+  rovo:
+    tag: mdlaudit            # at most 8 characters
+    description: "ML incident forensics for Jira and Confluence: drift, cohort and SLA checks"   # at most 100
+    keywords:                # all keywords together at most 50 characters
+      - ml-drift
+      - model-audit
+      - sla
+```
+
+### Connect the MCP server (from Atlassian's "Build a Rovo MCP hello world app" guide)
+1. A site or org admin turns the tools on: Atlassian Administration > **Apps** > **Sites** > your site > **Connected apps** > ModelAudit > **Tools**. External access is off by default, per installation.
+2. The endpoint is `https://mcp.atlassian.com/forge/<app-uuid>`, where `<app-uuid>` is the part of `app.id` after `ari:cloud:ecosystem::app/`. The Control Room card now fills in the real id.
+3. Claude Code: `claude mcp add --transport http modelaudit https://mcp.atlassian.com/forge/<app-uuid>`, then `/mcp` in a session and approve the Atlassian sign-in (pick the site where the app is installed). Other clients: add the same URL as a remote (HTTP) MCP server.
+4. Rovo Studio: create a custom agent, skip to manual setup, add the ModelAudit tools under **Tools** > Connected apps, publish, and ask it to run one.
+5. Tools run with the signed-in person's own Jira and Confluence permissions. The guide does not say which Forge environment the endpoint serves, so check it on the site you demo.
 
 ## What is real, and what is not
 
 * The statistics are real: PSI, KS, Wasserstein, Chi², Jensen–Shannon, null-rate deltas, 1- and 2-way slice mining with binomial significance tests, and a transparent 5-pillar health score (35/25/20/10/10) with every deduction shown.
 * The three demo scenarios use **seeded synthetic datasets**. The engine is general-purpose; real data goes in through the CSV upload.
 * The agent is **not hosted on Atlassian**. Your Atlassian data is sent to the backend you deploy, so declare that egress in the Marketplace/Codegeist submission.
-* **Polling, not push (a deliberate trade-off).** The manifest declares `pushNotifications: false`, so Jira polls `GetTask`. Push delivery is implemented and tested, but on the live site Atlassian's callback endpoint (`a2a.atlassian.com`) answered `401` to every credential we tried (system token, user token and the invocation token, under the `ForgeToken` scheme Jira requested), so it is switched off. The notes below describe how that code behaves. Confluence pages are created and updated through the v2 API, because the v1 create endpoint now returns `410 Gone`.
-* Push callbacks (implemented, off by default): the agent sends them on blocking/terminal states, with the caller's registered credentials if given; otherwise the Forge OAuth token goes only to `atlassian.com` / `atlassian.net` hosts. The inbound invocation token is never forwarded. Webhook URLs must be public HTTPS (private, loopback and link-local targets are refused; set `PUSH_ALLOWED_HOSTS` to enforce a host allowlist).
+* **Polling, not push (for now).** The manifest declares `pushNotifications: false`, so Jira polls `GetTask`. Confluence pages are created and updated through the v2 API, because the v1 create endpoint now returns `410 Gone`.
+* **Why push answered `401` earlier, and what changed.** Atlassian's guide "Integrate remote agents with Jira" says a callback is only accepted when (1) the manifest has the token-access scope for the token used (`read:app-system-token` or `read:app-user-token`), (2) the token goes in `Authorization: Bearer <token>` even though Jira names the scheme `ForgeToken`, and (3) only one token is used, with no retry using the other one or the invocation token. Our first attempt had neither scope, sent `ForgeToken <token>`, and tried several tokens. The manifest now has both scopes and the agent follows all three rules (one app token, system first; only `429`/`502`/`503` are retried, honouring `Retry-After`; the body is a `statusUpdate` with `taskId`, `contextId` and `status`). This has passed the unit tests but **not yet been tried on the live site**.
+* Push callbacks (off by default): sent on blocking and terminal states. Caller-registered credentials win if given; otherwise the Forge app token goes only to `atlassian.com` / `atlassian.net` hosts. The inbound invocation token is never forwarded. Webhook URLs must be public HTTPS (private, loopback and link-local targets are refused; set `PUSH_ALLOWED_HOSTS` to enforce a host allowlist).
+
+### Turning on instant updates (push) on the dev site
+1. In `forge-app/manifest.yml`, set `pushNotifications: true` under `rovo:agentConnector` > `agent2Agent` > `jsonRpcTransport`.
+2. On Render, add the environment variable `PUSH_NOTIFICATIONS=true` (the agent card then advertises push too) and redeploy the latest commit.
+3. `forge deploy -e development --approve SYSTEM_USER_CHANGE_RULE --approve MAJOR_VERSION_RULE`, then `forge install --upgrade` for Jira and Confluence (the two new scopes need the upgrade to be accepted).
+4. Assign a demo issue to `@ModelAudit`. In the Render log, look for `push to a2a.atlassian.com ... auth=forge-app-token`. No warning after it means Jira accepted the callback, and the options should appear in Jira without waiting.
+5. If the log shows `-> 401`, switch back: set `pushNotifications: false`, remove `PUSH_NOTIFICATIONS`, deploy and upgrade again. Polling keeps working either way. (With push on, Jira only polls about every 10 minutes as a backup, so do not leave it on if callbacks fail.)
 
 ## Verify
 
@@ -182,7 +208,7 @@ cd forge-app; forge lint                                       # needs `forge lo
 | Agent finishes but Jira/Confluence writes say *Not applied* | User/system token not forwarded: redeploy and `forge install --upgrade` so the `auth` block takes effect |
 | Seeder: `Create Model Card failed (410)` | Old code using the retired Confluence v1 create endpoint: pull the latest, `forge deploy`, then `forge install --upgrade` for both products |
 | ModelAudit tab never finishes loading; browser console says `Handshake timeout` and the Network tab shows the `*.cdn.prod.atlassian-dev.net` request failing | Your DNS or network blocks Forge's CDN (some ISP resolvers answer `Query refused`). Check with `nslookup <that host>`; switch to a public resolver such as `1.1.1.1` |
-| Agent session stays on *Thinking* | Free Render instance asleep (open `/health` first), or an old session from before a deploy (tasks are in memory): unassign and reassign the agent |
+| Agent session stays on *Thinking* | Free Render instance asleep (open `/health` first), or the restart happened while the analysis itself was running (only waiting and finished tasks are saved on the issue): unassign and reassign the agent |
 | Reply "Proceed with Option B" gives *could not identify a monitored model* | Backend older than the "resume waiting task" fix: redeploy the backend |
 | Seeder: "no permission to add pages in any space" | Ask a space admin for *Add pages*, or create a space |
 | Confluence calls fail with 401/403 | Installed on Confluence? `forge install --product confluence`, then `--upgrade` after scope changes |
