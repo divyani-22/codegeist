@@ -94,6 +94,56 @@ export interface RemediationOption {
   label: string | null;
 }
 
+export interface TimelinePoint {
+  /** ISO start of the day/hour bucket (UTC) */
+  bucket: string;
+  label: string;
+  n: number;
+  precision: number | null;
+  recall: number | null;
+  predicted_positives: number;
+  error_rate: number;
+  /** Top failing cohort's share of this bucket's traffic (0-100) */
+  cohort_traffic_pct: number | null;
+  cohort_error_rate: number | null;
+  /** Too few rows for a reliable rate; the chart leaves a gap */
+  low_n: boolean;
+}
+
+export interface Timeline {
+  granularity: 'day' | 'hour';
+  time_column: string;
+  points: TimelinePoint[];
+  reference_precision: number;
+  reference_error_rate: number;
+  min_precision: number;
+  cohort: string | null;
+  /** First bucket of a sustained error-rate increase (3 sigma, 2 buckets in a row) */
+  onset: string | null;
+}
+
+export type IncidentKind = 'none' | 'data_shift_only' | 'performance_regression_only' | 'data_and_performance';
+
+export interface Confidence {
+  verdict: 'confirmed' | 'not_confirmed' | 'insufficient_data';
+  reference_predicted_positives: number;
+  production_predicted_positives: number;
+  drop_ci_pp: [number, number] | null;
+  reference_precision_ci: [number, number] | null;
+  production_precision_ci: [number, number] | null;
+  reason: string | null;
+}
+
+export interface Receipt {
+  schema_version: number;
+  engine: string;
+  reference_sha256: string;
+  production_sha256: string;
+  thresholds: SlaThresholds;
+  result_sha256: string;
+  receipt_sha256: string;
+}
+
 export interface DiagnosticReport {
   report_id: string;
   scenario_id: string | null;
@@ -118,6 +168,10 @@ export interface DiagnosticReport {
   headline: string;
   options: RemediationOption[];
   markdown: string;
+  timeline: Timeline | null;
+  receipt: Receipt | null;
+  confidence: Confidence | null;
+  incident_kind: IncidentKind;
 }
 
 // ------------------------------------------------------------------ app-level (not in Pydantic report)
@@ -223,6 +277,15 @@ export interface ChainVerificationView {
   reason?: string;
 }
 
+export interface TamperDrillView {
+  ran: boolean;
+  tamperedIndex?: number;
+  detected: boolean;
+  brokenAt?: number;
+  reason?: string;
+  originalValid: boolean;
+}
+
 export interface LedgerViewResult {
   entries: LedgerEntryView[];
   verification: ChainVerificationView;
@@ -236,7 +299,7 @@ export interface BlastRadiusView {
 }
 
 export interface IntegrationStatus {
-  agent: { reachable: boolean };
+  agent: { reachable: boolean; detail?: string };
   twg: { reachable: boolean; detail: string };
   ledger: { entries: number; issues: number; allValid: boolean };
 }
@@ -249,4 +312,23 @@ export interface Precedent {
   pages: { title: string; url: string }[];
   byDecision: Partial<Record<RemediationId, string[]>>;
   errors?: string[];
+}
+
+export interface SelfTestResult {
+  trials_per_kind: number;
+  synthetic: boolean;
+  faults: { n: number; detected: number; localized: number };
+  controls: { n: number; false_alarms: number };
+  by_kind: Record<string, { n: number; flagged: number; localized?: number }>;
+  /** Present for a live run; absent for the recorded benchmark shown in the replay. */
+  seconds?: number;
+}
+
+export interface FixComparison {
+  verdict: 'verified_fixed' | 'improved_not_fixed' | 'not_fixed' | 'not_comparable' | 'inconclusive';
+  precision_before: number;
+  precision_after: number;
+  breaches_before: number;
+  breaches_after: number;
+  reasons: string[];
 }

@@ -1,13 +1,16 @@
 import Resolver from '@forge/resolver';
 import { kvs } from '@forge/kvs';
+import { publish } from '@forge/realtime';
+import { notifyStateChange } from './realtime/notify';
+import { parseVerifyFixRequest } from './services/verifyFixRequest';
 import { backend, BackendError, type ModelCardPayload } from './services/backendClient';
 import { getIssue, findOpenIssuesForModel, listProjectIssueKeys } from './services/jiraService';
 import { matchCard, searchModelCards, type ModelCardPage } from './services/confluenceService';
-import { ledgerView, recordFromState } from './services/auditLedgerService';
+import { ledgerDrill, ledgerView, recordFromState } from './services/auditLedgerService';
 import { getOrganizationalBlastRadius, twgConnectivity } from './services/teamworkGraphService';
 import { getSeedRecord, seedDemoWorkspace } from './services/seederService';
 import type {
-  CsvRequest, DiagnosticReport, IssueState, MonitoredModel, ProjectOverview, RemediationId, SeedResult,
+  CsvRequest, DiagnosticReport, IssueState, MonitoredModel, ProjectOverview, RemediationId, SeedResult, SelfTestResult, FixComparison,
 } from './types/diagnostics';
 
 const resolver = new Resolver();
@@ -64,7 +67,9 @@ resolver.define('panel.diagnose', async (req): Promise<IssueState> => {
     } catch {
       /* Confluence unavailable: the agent falls back to its own lookup / seeded defaults */
     }
-    return await recorded(await backend.diagnose(key, { summary: issue.summary, description: issue.description, projectKey: projectKey ?? issue.projectKey, modelCard: card }), 'ModelAudit', siteUrl);
+    const st = await recorded(await backend.diagnose(key, { summary: issue.summary, description: issue.description, projectKey: projectKey ?? issue.projectKey, modelCard: card }), 'ModelAudit', siteUrl);
+    await notifyStateChange(publish, st);
+    return st;
   } catch (e) {
     return friendly(e);
   }
@@ -75,13 +80,17 @@ resolver.define('panel.decide', async (req): Promise<IssueState> => {
   const decision = (req.payload as { decision?: string }).decision;
   if (decision !== 'rollback' && decision !== 'patch_retrain' && decision !== 'monitor') throw new Error('Unknown remediation option');
   try {
-    return await recorded(await backend.decide(need(issueKey, 'Issue'), decision as RemediationId), 'Jira user (issue panel)', siteUrl);
+    const st = await recorded(await backend.decide(need(issueKey, 'Issue'), decision as RemediationId), 'Jira user (issue panel)', siteUrl);
+    await notifyStateChange(publish, st);
+    return st;
   } catch (e) {
     return friendly(e);
   }
 });
 
 resolver.define('ledger.view', async (req) => ledgerView(need(ctx(req).issueKey, 'Issue')));
+/** Read-only: tampers with an in-memory copy of the chain to show the verifier catches it. */
+resolver.define('ledger.drill', async (req) => ledgerDrill(need(ctx(req).issueKey, 'Issue')));
 
 resolver.define('twg.blastRadius', async (req) => {
   const { issueKey } = ctx(req);
@@ -149,6 +158,25 @@ resolver.define('project.scenarioReport', async (req): Promise<DiagnosticReport>
   if (!Object.values(SCENARIO_BY_NAME).includes(id)) throw new Error('Unknown scenario');
   try {
     return await cachedScenarioReport(id);
+  } catch (e) {
+    return friendly(e);
+  }
+});
+
+/** Verify-the-fix: same reference and thresholds, production data from before and after a remediation. */
+resolver.define('project.verifyFix', async (req): Promise<FixComparison> => {
+  const body = parseVerifyFixRequest(req.payload as Record<string, unknown>);
+  try {
+    return await backend.verifyFix(body);
+  } catch (e) {
+    return friendly(e);
+  }
+});
+
+/** Detector self-test: the agent plants known faults in synthetic data and reports what the engine really caught. */
+resolver.define('project.selftest', async (): Promise<SelfTestResult> => {
+  try {
+    return await backend.selfTest();
   } catch (e) {
     return friendly(e);
   }

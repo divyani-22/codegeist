@@ -7,7 +7,11 @@ app:
 
 environment:
   variables:
-    - REMOTE_BASE_URL   # public HTTPS URL of agent-backend, set with: forge variables set REMOTE_BASE_URL https://...
+    # Public HTTPS URL of agent-backend (domain only: no path or query). Read from the shell environment when a Forge
+    # command parses this file; the default is used when it is not set. To use your own backend:
+    #   $env:REMOTE_BASE_URL = "https://<your-backend-domain>"
+    - key: REMOTE_BASE_URL
+      default: "https://modelaudit-agent.onrender.com"
 
 modules:
   # Assignable / @mentionable AI teammate, served by the remote A2A 1.0 agent.
@@ -79,8 +83,92 @@ modules:
       edit:
         resource: modelaudit-ui
 
+  # Makes the issue property `modelaudit` (written by the agent after each analysis) searchable in JQL, for example
+  #   modelAuditSeverity = critical AND modelAuditHealth < 60
+  # Keep these paths in step with agent-backend/app/ml/badge.py (a test enforces it).
+  jira:entityProperty:
+    - key: modelaudit-issue-property
+      propertyKey: modelaudit
+      entityType: issue
+      values:
+        - { path: severity, type: string, searchAlias: modelAuditSeverity }
+        - { path: healthScore, type: number, searchAlias: modelAuditHealth }
+        - { path: slaBreaches, type: number, searchAlias: modelAuditBreaches }
+        - { path: incidentKind, type: string, searchAlias: modelAuditIncidentKind }
+        - { path: model, type: text, searchAlias: modelAuditModel }
+        - { path: state, type: string, searchAlias: modelAuditState }
+
+  # Add this validator to a workflow transition in Jira (Project settings > Workflows > transition > Validators).
+  # It blocks the move while a ModelAudit incident is degraded and no remediation has been approved and run.
+  jira:workflowValidator:
+    - key: modelaudit-decision-validator
+      name: ModelAudit decision recorded
+      description: Blocks the transition while this issue's ML incident is degraded and no remediation has been approved.
+      function: decision-validator
+
+  # Byline under every Confluence page title; the dynamic function keeps it neutral unless the page is a Model Card.
+  confluence:contentBylineItem:
+    - key: modelaudit-model-card-byline
+      title: ModelAudit
+      tooltip: Latest ModelAudit result for this model
+      icon: resource:agent-resources;icons/modelaudit.svg
+      resource: modelaudit-ui
+      resolver:
+        function: resolver
+      dynamicProperties:
+        function: byline-props
+
+  # CI gate: GET <trigger-url>?issue=MI-3 answers 200 ship / 409 block. The generated trigger URL is the credential:
+  # create it with `forge webtrigger create`, keep it in your CI secrets, never commit it.
+  webtrigger:
+    - key: modelaudit-ship-gate
+      function: ship-gate
+
+  # ---- Jira Automation: a rule action that stops the rule when a model may not ship ------------------------
+  automation:actionProvider:
+    - key: modelaudit-automation-actions
+      actions:
+        - check-ship-gate
+
+  # ---- Teamwork Graph: monitored models become software-service objects in Rovo Search ---------------------
+  graph:connector:
+    - key: modelaudit-models-connector
+      name: ModelAudit
+      icons:
+        light: https://raw.githubusercontent.com/madhavzanwar/codegeist-final/main/forge-app/resources/icons/modelaudit.svg
+        dark: https://raw.githubusercontent.com/madhavzanwar/codegeist-final/main/forge-app/resources/icons/modelaudit.svg
+      objectTypes:
+        - atlassian:software-service
+      capabilities:
+        replicatesPermissions: false
+        syncFidelity: upsert
+        supportsIncrementalSync: false
+      datasource:
+        onConnectionChange:
+          function: graph-connection-change
+  trigger:
+    - key: modelaudit-model-card-edited
+      function: page-updated
+      events:
+        - avi:confluence:updated:page
+  scheduledTrigger:
+    - key: modelaudit-graph-sync
+      function: graph-scheduled-sync
+      interval: hour
+
   # ---- Forge MCP: three read-only actions exposed as MCP tools and as a Rovo skill's tools -----------------
   action:
+    - key: check-ship-gate
+      name: Check ModelAudit ship gate
+      function: automation-ship-gate
+      actionVerb: GET
+      description: Stops the rule unless the model behind this issue has a healthy latest diagnosis and an intact audit ledger.
+      inputs:
+        issueKey:
+          title: Issue key
+          type: string
+          required: true
+          description: The incident issue to check, for example {{issue.key}}.
     - key: get-model-diagnostics
       name: Get model diagnostics
       function: mcp-diagnostics
@@ -162,6 +250,20 @@ modules:
       handler: mcpActions.getModelCardSla
     - key: mcp-ledger
       handler: mcpActions.verifyAuditLedger
+    - key: ship-gate
+      handler: gateTrigger.gate
+    - key: page-updated
+      handler: pageUpdated.run
+    - key: graph-connection-change
+      handler: graphConnector.onConnectionChange
+    - key: graph-scheduled-sync
+      handler: graphConnector.scheduledSync
+    - key: automation-ship-gate
+      handler: automationAction.gate
+    - key: byline-props
+      handler: bylineProps.props
+    - key: decision-validator
+      handler: workflowValidator.validate
 
 resources:
   - key: modelaudit-ui
@@ -188,6 +290,7 @@ permissions:
     - write:jira-work
     - read:jira-user
     - read:confluence-content.all
+    - read:confluence-content.summary
     - write:confluence-content
     - search:confluence
     - read:confluence-space.summary
@@ -196,4 +299,7 @@ permissions:
     - write:page:confluence
     - read:graph:user:atlassian
     - read:graph:team:atlassian
+    - write:object:jira
+    - read:object:jira
+    - delete:object:jira
     - storage:app

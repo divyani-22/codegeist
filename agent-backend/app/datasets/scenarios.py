@@ -10,9 +10,10 @@ import numpy as np
 import pandas as pd
 
 from ..ml.schemas import SlaThresholds
-from .generator import choice, finalize, labels, scores
+from .generator import choice, finalize, labels, scores, with_timestamps
 
 SEED = 42
+REF_START, PROD_START, DAYS = "2026-11-09", "2026-11-23", 14  # reference window, then production window
 
 
 @dataclass
@@ -57,7 +58,8 @@ def _fraud(production: bool, n: int, seed: int) -> pd.DataFrame:
     y = labels(rng, n, 0.12)
     s = scores(rng, y, pos=(0.80, 0.14), neg=(0.20, 0.13),
                pos_override={"mu": 0.72, "sd": 0.18}, neg_override={"mu": 0.272, "sd": 0.18}, mask=bug)
-    return finalize(df, y, s)
+    # v2.4 shipped on day 7 of the 14-day production window: the zip_code defect cannot predate it.
+    return with_timestamps(finalize(df, y, s), seed + 7, REF_START if not production else PROD_START, DAYS, bug, 7)
 
 
 # ------------------------------------------------------------------- ChurnGuard
@@ -81,7 +83,8 @@ def _churn(production: bool, n: int, seed: int) -> pd.DataFrame:
     y = labels(rng, n, 0.18)
     s = scores(rng, y, pos=(0.76, 0.15), neg=(0.24, 0.14),
                pos_override={"mu": 0.70, "sd": 0.19}, neg_override={"mu": 0.31, "sd": 0.17}, mask=shifted)
-    return finalize(df, y, s)
+    # The APAC price change went live on day 6.
+    return with_timestamps(finalize(df, y, s), seed + 7, REF_START if not production else PROD_START, DAYS, shifted, 6)
 
 
 # ------------------------------------------------------------------- CreditRank
@@ -98,7 +101,7 @@ def _credit(production: bool, n: int, seed: int) -> pd.DataFrame:
     })
     y = labels(rng, n, 0.15)
     s = scores(rng, y, pos=(0.79, 0.14), neg=(0.21, 0.13))
-    return finalize(df, y, s)
+    return with_timestamps(finalize(df, y, s), seed + 7, REF_START if not production else PROD_START, DAYS)
 
 
 def _pair(fn: Callable[[bool, int, int], pd.DataFrame], n_ref: int, n_prod: int, seed: int):

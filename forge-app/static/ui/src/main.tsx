@@ -1,3 +1,4 @@
+import { IS_REPLAY, previewBarText } from './api/replay';
 import { Component, StrictMode, useEffect, useState, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import './styles/ads-tokens.css';
@@ -28,6 +29,12 @@ class ErrorBoundary extends Component<{ children: ReactNode }, { error?: Error }
   }
 }
 
+function link(change: Record<string, string>): string {
+  const p = new URLSearchParams(window.location.search);
+  Object.entries(change).forEach(([k, v]) => p.set(k, v));
+  return `?${p.toString()}`;
+}
+
 function App() {
   const [bridge, setBridge] = useState<Bridge>();
   useEffect(() => {
@@ -38,8 +45,9 @@ function App() {
     <>
       {bridge.context.mode === 'preview' && (
         <div className="ma-preview-bar">
-          Local preview — data from {`${import.meta.env.VITE_AGENT_URL ?? 'bundled fixtures / local agent'}`}. Switch view:&nbsp;
-          <a href="?view=panel">issue panel</a> · <a href="?view=project">project page</a> · <a href="?view=gadget">dashboard gadget</a>
+          <span>{previewBarText(IS_REPLAY, import.meta.env.VITE_AGENT_URL as string | undefined)}</span>
+          <span>View: <a href={link({ view: 'panel' })}>issue panel</a> · <a href={link({ view: 'project' })}>project page</a> · <a href={link({ view: 'gadget' })}>dashboard gadget</a></span>
+          <span>Theme: <a href={link({ theme: 'light' })}>light</a> · <a href={link({ theme: 'dark' })}>dark</a></span>
         </div>
       )}
       {bridge.context.kind === 'dashboardGadget' ? <DashboardGadgetView bridge={bridge} />

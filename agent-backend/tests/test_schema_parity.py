@@ -6,11 +6,11 @@ from app.ml import schemas
 
 TS = Path(__file__).resolve().parents[2] / "forge-app/src/types/diagnostics.ts"
 MODELS = ["SlaThresholds", "PerformanceMetrics", "FeatureDrift", "SliceFailure", "PillarScore",
-          "HealthBreakdown", "SlaCheck", "RemediationOption", "DiagnosticReport"]
+          "HealthBreakdown", "SlaCheck", "RemediationOption", "TimelinePoint", "Timeline", "Receipt", "Confidence", "DiagnosticReport"]
 
 
 def ts_fields(name: str) -> dict[str, str]:
-    body = re.search(rf"export interface {name} \{{(.*?)\n\}}", TS.read_text(), re.S).group(1)
+    body = re.search(rf"export interface {name} \{{(.*?)\n\}}", TS.read_text(encoding="utf-8"), re.S).group(1)
     return {m.group(1): m.group(2) for m in re.finditer(r"^\s{2}(\w+): ([^;]+);", body, re.M)}
 
 

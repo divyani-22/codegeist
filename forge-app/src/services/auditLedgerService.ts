@@ -1,7 +1,7 @@
 /** kvs-backed audit ledger: one hash chain per Jira issue (see auditLedgerCore for the format). */
 import { kvs } from '@forge/kvs';
 import {
-  buildEntry, hashPayload, verifyEntries,
+  buildEntry, hashPayload, tamperDrill, verifyEntries,
   type ChainVerification, type LedgerEntry, type LedgerEventType,
 } from './auditLedgerCore';
 
@@ -79,4 +79,9 @@ export async function recordFromState(st: StateLike, actor: string): Promise<voi
     if (sub.length) await appendEntry({ issueKey: k, actor: 'ModelAudit', eventType: 'SUBTASKS_CREATED', payload: { ...base, actions: sub } });
     if (conf.length) await appendEntry({ issueKey: k, actor: 'ModelAudit', eventType: 'CONFLUENCE_UPDATED', payload: { ...base, actions: conf } });
   }
+}
+
+/** Read-only: tampers with an in-memory copy and reports whether verification catches it. */
+export async function ledgerDrill(issueKey: string) {
+  return tamperDrill(await getChain(issueKey));
 }

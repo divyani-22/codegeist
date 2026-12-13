@@ -12,6 +12,10 @@ With ModelAudit you **assign the Jira issue to ModelAudit** (or `@mention` it, o
 
 No paid LLM is used anywhere. All analysis is deterministic Python (`numpy`, `pandas`, `scipy`).
 
+**Judges:** start with [`JUDGES.md`](JUDGES.md) (criteria map, five-minute path, measured results and honest limits).
+
+**Project documents:** [`CLAIMS.md`](CLAIMS.md) (what each claim rests on) · [`SKILL.md`](SKILL.md) (the MCP tools) · [`PRIVACY.md`](PRIVACY.md) · [`TERMS.md`](TERMS.md) · [`SECURITY.md`](SECURITY.md) · [`docs/SUBMISSION.md`](docs/SUBMISSION.md) (Devpost text) · [`docs/DEMO_SCRIPT.md`](docs/DEMO_SCRIPT.md) · [`docs/MARKETPLACE_LISTING.md`](docs/MARKETPLACE_LISTING.md).
+
 ## Architecture
 
 ```mermaid
@@ -125,7 +129,7 @@ The order matters: the Forge app ID is needed by the backend, and the backend UR
 2. Open **`[ML-ALERT] FraudShield v2.4 precision dropped 9.2% post-release`** and **assign it to ModelAudit** (or press *Run diagnostics* in the ModelAudit issue panel).
 3. Within seconds the task is `INPUT REQUIRED`: health 60/100, root cause **Android 14 · zip_code null** (14.2% of traffic, explains 90% of excess errors), three SLA breaches against the Model Card, three options.
 4. Reply `Proceed with Option B` in the conversation, or press **Patch & retrain** in the panel. Two subtasks, a label and an attachment appear on the issue, and a new row appears in the Model Card's *ModelAudit changelog* table.
-5. Try `[ML-CHECK] CreditRank` (healthy: no false alarm) and `[ML-DRIFT] ChurnGuard` (moderate APAC covariate shift). **Upload CSV Check** on the project page runs the same engine on your own `reference.csv` / `production.csv` (`y_true`, `y_pred`, optional `y_score`).
+5. Try `[ML-CHECK] CreditRank` (healthy: no false alarm) and `[ML-DRIFT] ChurnGuard` (moderate APAC covariate shift). **Upload CSV Check** on the project page runs the same engine on your own `reference.csv` / `production.csv` (`y_true`, `y_pred`, optional `y_score`). Add a `timestamp` (or `event_time`) column to `production.csv` (ISO 8601, UTC) to get an **Over time** tab: precision per day (or per hour when the data spans under 3 days), plus when the degradation began. The tab only appears when there are enough predicted positives per bucket to chart precision reliably (10+); the public fraud sample is too sparse per hour, so it has no timeline. The built-in demo scenarios are synthetic and carry a defect that starts on its release day.
 
 ## Two agents, two roles
 
@@ -164,14 +168,54 @@ Requirement: this manifest uses `rovo:agent.skills` and `rovo:skill.source`, whi
 * **Polling, not push (a deliberate trade-off).** The manifest declares `pushNotifications: false`, so Jira polls `GetTask`. Push delivery is implemented and tested, but on the live site Atlassian's callback endpoint (`a2a.atlassian.com`) answered `401` to every credential we tried (system token, user token and the invocation token, under the `ForgeToken` scheme Jira requested), so it is switched off. The notes below describe how that code behaves. Confluence pages are created and updated through the v2 API, because the v1 create endpoint now returns `410 Gone`.
 * Push callbacks (implemented, off by default): the agent sends them on blocking/terminal states, with the caller's registered credentials if given; otherwise the Forge OAuth token goes only to `atlassian.com` / `atlassian.net` hosts. The inbound invocation token is never forwarded. Webhook URLs must be public HTTPS (private, loopback and link-local targets are refused; set `PUSH_ALLOWED_HOSTS` to enforce a host allowlist).
 
+## Real-data check (public dataset)
+
+`datasets/real/ulb_creditcard/` holds `reference.csv` and `production.csv` built from the public ULB credit-card fraud dataset (day 1 vs day 2, nothing injected). Upload both in **Upload CSV Check** (Min precision `0.95`) to see the engine on real data: health 60/100, precision 0.975 to 0.879, and real feature drift. Negatives are down-sampled and the features are anonymised; read `datasets/real/ulb_creditcard/README.md` for the caveats and licence.
+
 ## Verify
 
 ```powershell
-cd agent-backend; .\.venv\Scripts\python -m pytest -q          # 54 tests
-cd forge-app; npm run build; npm test                          # tsc + node tests (parser, ledger, MCP router, Teamwork Graph)
+cd agent-backend; .\.venv\Scripts\python -m pytest -q       # statistics, protocol, receipts, benchmark guard
+cd agent-backend; .\.venv\Scripts\python -m benchmarks.engine_benchmark 30   # planted faults vs healthy controls (synthetic)
+cd forge-app; npm run build; npm test                          # tsc + node tests (ledger, CSV, MCP router, Teamwork Graph, replay guard)
 cd forge-app\static\ui; npm run build                          # tsc --noEmit + vite build
+python scripts\check_claims.py                                 # numbers in JUDGES.md must match the benchmark results
 cd forge-app; forge lint                                       # needs `forge login` + `forge register`
 ```
+
+Replay an evidence receipt against CSV files: `cd agent-backend; python -m app.ml.verify --help`. What each claim rests on is in [`CLAIMS.md`](CLAIMS.md).
+
+## Release gate for CI
+
+`python -m app.ml.gate --ref reference.csv --prod candidate.csv --name MyModel --version v2` runs the same engine against Model Card limits and exits 0 (ship), 1 (block) or 2 (inputs could not be analysed, never a silent pass). It can write a JSON result, a Markdown summary for the GitHub Actions job page, and an evidence receipt that `python -m app.ml.verify` replays. See `docs/ci-gate.example.yml`. This runs offline from a clone; it is not packaged or published anywhere.
+
+### Searchable in Jira and visible in Confluence
+
+After each analysis the agent writes a small issue property, `modelaudit` (severity, health score, SLA breaches, incident kind, model, state, decision, a one-line cause), and the manifest indexes six of its fields so JQL can search them, for example `modelAuditSeverity = critical AND modelAuditHealth < 60` or `modelAuditState = "input-required"`. A Confluence byline on Model Card pages shows `ModelAudit: critical 41/100` from the latest analysis of that model; on other pages it stays a neutral "ModelAudit". The property is a summary written best-effort (a failed write is logged in the audit trail and never fails the task); it holds no data rows or personal data. Status: the property builder, the manifest-to-builder match, the byline logic and the endpoint are tested, and Forge's own manifest validator accepts the manifest (`cd forge-app && npm run validate:manifest`, offline). **Unverified until deployed:** that Jira indexes the aliases, and how the byline renders on a real site.
+
+### Workflow validator: no "Done" without a decision
+
+The manifest declares a Jira workflow validator, **ModelAudit decision recorded**. A Jira admin adds it to a transition (Project settings → Workflows → the transition → Validators). From then on, moving an ML incident issue through that transition is refused while its `modelaudit` property says the model is degraded and no remediation has been approved and run; the message tells the user what to do. Healthy models, completed remediations and issues without the property (everything unrelated) always pass. It **fails open**: if the property cannot be read the transition is allowed, because a broken validator should not freeze unrelated Jira work. The fail-closed check for releases is the CI gate below. Status: decision logic and manifest wiring tested, manifest accepted by Forge's offline validator; the behaviour inside a real workflow is **unverified until deployed**, including the exact payload Jira passes (the handler accepts the issue key or numeric id).
+
+### Jira Automation action: stop a rule when a model may not ship
+
+The custom action **Check ModelAudit ship gate** (`automation:actionProvider`) takes one input, the issue key (use the smart value `{{issue.key}}`). It applies the same rule as the CI gate: ship only when the latest diagnosis is healthy and the audit ledger is intact. When it blocks, or cannot decide, it returns an `errors` list, which per Atlassian's action contract stops the rule and shows the reason in the Audit Log; it fails closed. Add it to any rule, for example on a status transition. Status: the logic and manifest are tested and Forge's offline validator accepts the manifest; behaviour inside Automation is **unverified until deployed**. Two known gaps: Atlassian recommends `asUser()` for action calls while ModelAudit's issue reads use app permissions, and the docs list a configuration form (`config`) that this action does not provide, so Automation's default input form is expected to apply.
+
+### Teamwork Graph connector: models in Rovo Search
+
+The `graph:connector` module **ModelAudit** ingests every monitored model as an `atlassian:software-service` object (name, severity and health score in the description, tags for severity and incident kind, a link to the incident issue), so Rovo Search and Chat can answer "which of our models are critical right now?" alongside the rest of the work graph. It follows the shape Atlassian documents for apps whose data stays inside Atlassian: no auth provider and no admin form, so objects are visible workspace-wide (`ATLASSIAN_WORKSPACE`), and the capabilities block says so (`replicatesPermissions: false`, `syncFidelity: upsert`, full sync). When an admin connects it under Apps > Connected apps, the connection id is stored and the current fleet is ingested; an hourly scheduled trigger refreshes it, and disconnecting stops the sync (Atlassian deletes the data itself). Only summary fields are sent, never training rows. The agent serves the fleet at `GET /api/models` (one latest entry per model). Status: the object mapping, connection handling and failure paths are tested, and Forge's offline validator accepts the manifest; ingestion and Rovo Search behaviour are **unverified until deployed**. The connector icon points at a raw GitHub URL, which only works while that repository is public.
+
+### Confluence page-update trigger: stale-diagnosis warning
+
+When a Model Card page is edited (`avi:confluence:updated:page`), its thresholds or previous stable version may have changed, so the open incident's diagnosis can be stale. The trigger finds the latest incident for that model and leaves one short comment on it asking for a re-run. It never re-runs the analysis itself, comments at most once per 30 minutes per issue, ignores drafts, trashed pages, other pages and resolved incidents, and ignores edits made by the app itself (it appends changelog rows to Model Cards; Forge's `ignoreSelf` filter is Jira-only, so the code checks the payload's `selfGenerated` flag). If anything fails it posts nothing. Status: logic and manifest are tested; whether Confluence delivers the event and sets `selfGenerated` as documented is **unverified until deployed**.
+
+### Live panel refresh
+
+The issue panel subscribes to a Forge realtime channel (`modelaudit-issue-state`). When someone diagnoses or records a decision from the panel, the resolver publishes the new state name (nothing from the report) and every other open copy of the panel on that issue reloads through its own permissions. It is skipped while a panel's own action is running, and the existing 2-second poll while the agent is `working` stays as the fallback, so a realtime outage only means no live updates. Honest limits from Atlassian's docs: `publish` only works for functions invoked from the app frontend, so changes made from Rovo chat, a Jira comment or the CI gate do not push to the panel (they appear on the next load or poll), and a subscription only receives events from the same module on the same issue. Status: the publish and refresh-decision logic and the channel wiring are tested and the replay still passes the accessibility scan; delivery over the WebSocket is **unverified until deployed**.
+
+### Ship gate as a Forge web trigger
+
+The Forge app also declares a web trigger (`modelaudit-ship-gate`): `GET <trigger-url>?issue=MI-3` answers `200` (latest diagnosis healthy and audit ledger intact), `409` (blocked, with the reason), `400` (bad issue key) or `502` (could not decide; it fails closed). Create the URL after deploying with `forge webtrigger create` and keep it in your CI secrets: the URL is the credential. The logic is unit-tested; the trigger itself is **unverified until deployed** (`forge lint` needs a login and was not run).
 
 ## Troubleshooting
 

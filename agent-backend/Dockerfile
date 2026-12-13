@@ -4,6 +4,7 @@ WORKDIR /srv
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 COPY app ./app
+COPY benchmarks ./benchmarks
 RUN useradd -m agent && chown -R agent /srv
 USER agent
 EXPOSE 8000

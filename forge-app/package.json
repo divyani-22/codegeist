@@ -10,12 +10,15 @@
     "build:ui": "npm --prefix static/ui run build",
     "build:all": "npm run build && npm run build:ui",
     "lint": "forge lint",
+    "validate:manifest": "node scripts/validate-manifest.mjs",
     "test": "node --experimental-strip-types --test test/*.test.ts"
   },
   "dependencies": {
     "@forge/api": "^7.0.0",
     "@forge/kvs": "^2.1.4",
-    "@forge/resolver": "^2.0.2"
+    "@forge/realtime": "^1.0.3",
+    "@forge/resolver": "^2.0.2",
+    "@forge/teamwork-graph": "^5.4.2"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",

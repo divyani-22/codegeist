@@ -1,0 +1,30 @@
+{
+  "source": "ULB credit-card fraud, reference window (real rows, planted faults)",
+  "synthetic": false,
+  "trials_per_kind": 20,
+  "by_kind": {
+    "null_bug": {
+      "n": 20,
+      "flagged": 20,
+      "localized": 20
+    },
+    "cohort_shift": {
+      "n": 20,
+      "flagged": 20,
+      "localized": 20
+    },
+    "control": {
+      "n": 20,
+      "flagged": 0
+    }
+  },
+  "faults": {
+    "n": 40,
+    "detected": 40,
+    "localized": 40
+  },
+  "controls": {
+    "n": 20,
+    "false_alarms": 0
+  }
+}

@@ -98,6 +98,55 @@ class RemediationOption(BaseModel):
     label: Optional[str] = None
 
 
+class TimelinePoint(BaseModel):
+    bucket: str = Field(description="ISO start of the day/hour bucket (UTC)")
+    label: str
+    n: int
+    precision: Optional[float] = None
+    recall: Optional[float] = None
+    predicted_positives: int = 0
+    error_rate: float
+    cohort_traffic_pct: Optional[float] = Field(default=None, description="Top failing cohort's share of this bucket's traffic (0-100)")
+    cohort_error_rate: Optional[float] = None
+    low_n: bool = Field(description="Too few rows for a reliable rate; the chart leaves a gap")
+
+
+class Timeline(BaseModel):
+    granularity: Literal["day", "hour"]
+    time_column: str
+    points: list[TimelinePoint]
+    reference_precision: float
+    reference_error_rate: float
+    min_precision: float
+    cohort: Optional[str] = None
+    onset: Optional[str] = Field(default=None, description="First bucket of a sustained error-rate increase (3 sigma, 2 buckets in a row)")
+
+
+IncidentKind = Literal["none", "data_shift_only", "performance_regression_only", "data_and_performance"]
+
+
+class Confidence(BaseModel):
+    """Is the observed precision drop distinguishable from sampling noise? (95% bootstrap interval, in points)"""
+    verdict: Literal["confirmed", "not_confirmed", "insufficient_data"]
+    reference_predicted_positives: int
+    production_predicted_positives: int
+    drop_ci_pp: Optional[tuple[float, float]] = None
+    reference_precision_ci: Optional[tuple[float, float]] = None
+    production_precision_ci: Optional[tuple[float, float]] = None
+    reason: Optional[str] = None
+
+
+class Receipt(BaseModel):
+    """Content-addressed fingerprint of one run's inputs, thresholds and results (see app/ml/receipt.py)."""
+    schema_version: int
+    engine: str
+    reference_sha256: str
+    production_sha256: str
+    thresholds: SlaThresholds
+    result_sha256: str
+    receipt_sha256: str
+
+
 class DiagnosticReport(BaseModel):
     report_id: str
     scenario_id: Optional[str] = None
@@ -122,3 +171,7 @@ class DiagnosticReport(BaseModel):
     headline: str
     options: list[RemediationOption]
     markdown: str = ""
+    timeline: Optional[Timeline] = None
+    receipt: Optional[Receipt] = None
+    confidence: Optional[Confidence] = None
+    incident_kind: IncidentKind = "none"

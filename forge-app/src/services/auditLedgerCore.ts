@@ -85,3 +85,28 @@ export function verifyEntries(chain: readonly LedgerEntry[], now: () => string =
 
 /** `a94f…3c12` style display form for a 64-char hash. */
 export const shortHash = (h: string) => (h.length > 12 ? `${h.slice(0, 4)}...${h.slice(-4)}` : h);
+
+export interface TamperDrillResult {
+  /** False only when there was nothing to tamper with (empty chain). */
+  ran: boolean;
+  tamperedIndex?: number;
+  /** The verifier flagged the tampered copy. */
+  detected: boolean;
+  brokenAt?: number;
+  reason?: string;
+  /** The untouched chain still verifies, so the alarm is caused by the edit and not by pre-existing damage. */
+  originalValid: boolean;
+}
+
+/**
+ * Read-only drill: copies the chain, flips the actor on one entry in memory, and runs the verifier on the copy.
+ * The stored ledger is never modified. Used to show a reviewer that tampering is detected and where.
+ */
+export function tamperDrill(chain: readonly LedgerEntry[], index?: number): TamperDrillResult {
+  const originalValid = verifyEntries(chain).valid;
+  if (chain.length === 0) return { ran: false, detected: false, originalValid };
+  const at = Math.min(Math.max(index ?? Math.floor(chain.length / 2), 0), chain.length - 1);
+  const copy = chain.map((e, i) => (i === at ? { ...e, actor: `${e.actor} (edited)` } : { ...e }));
+  const v = verifyEntries(copy);
+  return { ran: true, tamperedIndex: at, detected: !v.valid, brokenAt: v.brokenAt, reason: v.reason, originalValid };
+}

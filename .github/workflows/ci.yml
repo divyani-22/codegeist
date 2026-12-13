@@ -10,6 +10,7 @@ jobs:
       - run: pip install -r agent-backend/requirements.txt
       - run: python -m pytest -q
         working-directory: agent-backend
+      - run: python scripts/check_claims.py
   forge-app:
     runs-on: ubuntu-latest
     steps:
@@ -23,4 +24,8 @@ jobs:
       - run: npm ci || npm install
         working-directory: forge-app/static/ui
       - run: npm run build
+        working-directory: forge-app/static/ui
+      - run: npx playwright install --with-deps chromium
+        working-directory: forge-app/static/ui
+      - run: npm run a11y
         working-directory: forge-app/static/ui

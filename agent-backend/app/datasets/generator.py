@@ -34,3 +34,23 @@ def finalize(df: pd.DataFrame, y: np.ndarray, score: np.ndarray, threshold: floa
     df["y_score"] = np.round(score, 4)
     df["y_pred"] = (score >= threshold).astype(int)
     return df
+
+
+def with_timestamps(
+    df: pd.DataFrame, seed: int, start: str, days: int, late_mask: np.ndarray | None = None, late_from: int = 0,
+) -> pd.DataFrame:
+    """Adds a UTC `timestamp` column from its own RNG (existing columns and metrics are untouched).
+
+    Rows in `late_mask` only occur from day `late_from` onward, i.e. the defect did not exist before its release;
+    all other rows are spread uniformly over `days`. Synthetic demo data, labelled as such in the scenario docs.
+    """
+    rng = np.random.default_rng(seed)
+    n = len(df)
+    day = rng.integers(0, days, n)
+    if late_mask is not None and late_mask.any():
+        day = np.where(late_mask, rng.integers(late_from, days, n), day)
+    sec = rng.integers(0, 86400, n)
+    ts = pd.Timestamp(start, tz="UTC") + pd.to_timedelta(day, unit="D") + pd.to_timedelta(sec, unit="s")
+    out = df.copy()
+    out["timestamp"] = ts.strftime("%Y-%m-%dT%H:%M:%SZ")
+    return out

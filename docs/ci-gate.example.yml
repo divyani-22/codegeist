@@ -1,0 +1,23 @@
+# Example: block a release when ModelAudit finds the candidate model outside its Model Card limits.
+# Copy to .github/workflows/model-gate.yml in the repository that owns the model, and point it at your two CSVs.
+name: Model gate
+on: [pull_request]
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with: { repository: divyani-22/codegeist, path: modelaudit }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11" }
+      - run: pip install -r modelaudit/agent-backend/requirements.txt
+      - name: ModelAudit gate
+        working-directory: modelaudit/agent-backend
+        run: |
+          python -m app.ml.gate --ref "$GITHUB_WORKSPACE/data/reference.csv" --prod "$GITHUB_WORKSPACE/data/candidate.csv" \
+            --name MyModel --version "${{ github.sha }}" --min-precision 0.90 --max-psi 0.20 --max-null-rate 0.02 \
+            --summary-md "$GITHUB_STEP_SUMMARY" --receipt-out "$GITHUB_WORKSPACE/receipt.json"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: modelaudit-receipt, path: receipt.json }

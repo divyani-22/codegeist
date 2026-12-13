@@ -12,6 +12,7 @@ from typing import Any, Callable, Optional
 from ..atlassian.client import ISSUE_KEY, AtlassianClient, AtlassianError, Credentials, ModelCard
 from ..config import Settings
 from ..datasets.scenarios import find_scenario, find_version, load_scenario_data
+from ..ml.badge import PROPERTY_KEY, build_property
 from ..ml.pipeline import run_diagnostics
 from ..ml.schemas import DiagnosticReport, SlaThresholds
 from .models import (
@@ -93,7 +94,7 @@ class Orchestrator:
         if not self._path or not self._path.exists():
             return
         try:
-            for d in json.loads(self._path.read_text()):
+            for d in json.loads(self._path.read_text(encoding="utf-8")):
                 d["state"] = TaskState(d["state"])
                 if d["state"] in (TaskState.WORKING, TaskState.SUBMITTED):
                     d["state"], d["note"] = TaskState.FAILED, "interrupted by restart"
@@ -110,7 +111,7 @@ class Orchestrator:
         try:
             self._path.parent.mkdir(parents=True, exist_ok=True)
             tmp = self._path.with_suffix(".tmp")
-            tmp.write_text(json.dumps([t.dump() for t in self._tasks.values()]))
+            tmp.write_text(json.dumps([t.dump() for t in self._tasks.values()]), encoding="utf-8")
             tmp.replace(self._path)
         except OSError:
             log.exception("could not persist tasks")
@@ -118,6 +119,32 @@ class Orchestrator:
     # -------------------------------------------------------------- helpers
     def _audit(self, t: TaskRecord, actor: str, event: str) -> None:
         t.audit.append({"ts": now(), "actor": actor, "event": event})
+
+    def _publish_property(self, t: TaskRecord, client: Any) -> None:
+        """Best effort: mirror a one-line summary onto the Jira issue so it is searchable. Never fails the task."""
+        if not (client and t.issue_key and t.report):
+            return
+        try:
+            client.set_issue_property(t.issue_key, PROPERTY_KEY, build_property(t.report, t.state.value, t.decision))
+        except Exception as e:
+            self._audit(t, "system", f"Could not set the Jira issue property ({type(e).__name__})")
+
+    def latest_for_model(self, model_name: str) -> Optional[TaskRecord]:
+        """Most recently updated analysed task for a model name (case-insensitive), or None."""
+        want = (model_name or "").strip().lower()
+        hits = [t for t in self._tasks.values() if t.report and str(t.report.get("model_name", "")).lower() == want]
+        return max(reversed(hits), key=lambda t: t.updated, default=None)  # timestamps are 1 s wide: on a tie the later task wins
+
+    def latest_per_model(self) -> list[TaskRecord]:
+        """The most recently updated analysed task for each distinct model name, newest first."""
+        best: dict[str, TaskRecord] = {}
+        for t in list(self._tasks.values()):
+            if not t.report:
+                continue
+            name = str(t.report.get("model_name", "")).strip().lower()
+            if name and (name not in best or t.updated >= best[name].updated):
+                best[name] = t
+        return sorted(best.values(), key=lambda t: t.updated, reverse=True)
 
     def _set(self, t: TaskRecord, state: TaskState, text: str, artifacts: Optional[list[dict]] = None,
              meta: Optional[dict] = None) -> None:
@@ -254,6 +281,7 @@ class Orchestrator:
                    "description": "Drift, cohort and SLA analysis", "parts": [text_part(report.markdown)]}
             self._set(t, TaskState.INPUT_REQUIRED, self._prompt(report, t.precedent), [art],
                       {"modelaudit": {"options": [o.id for o in report.options], "healthScore": report.health.score}})
+            self._publish_property(t, client)
         except Exception as e:  # never leave a task stuck in `working`
             log.exception("diagnostics failed")
             self._audit(t, "system", f"Diagnostics failed: {type(e).__name__}")
@@ -293,11 +321,30 @@ class Orchestrator:
                 raise RpcError(UNSUPPORTED_OPERATION, f"task is {t.state.value}, not awaiting a decision")
             if decision not in {o["id"] for o in t.report["options"]}:
                 raise RpcError(INVALID_PARAMS, f"unknown decision {decision!r}")
+            stale = self._stale_reason(t, creds)
+            if stale:
+                self._audit(t, "system", f"Approval blocked: {stale}")
+                raise RpcError(UNSUPPORTED_OPERATION, f"{stale} Re-run the analysis, then approve again.")
             t.decision = decision
         self._audit(t, "human", f"{approver} approved “{decision}” via {via}")
         self._set(t, TaskState.WORKING, f"Executing approved option **{decision}**…")
         self._pool.submit(self._execute, t.id, decision, creds, approver)
         return t
+
+    def _stale_reason(self, t: TaskRecord, creds: Optional[Credentials]) -> Optional[str]:
+        """An approval is only valid for the thresholds it was analysed against. Re-reads the Model Card and compares.
+        If Confluence cannot be reached the check is skipped (recorded in the audit trail), so an outage never blocks a fix."""
+        client = self.client_factory(creds)
+        if not client or not t.report:
+            return None
+        try:
+            found: Optional[ModelCard] = client.find_model_card(t.report["model_name"])
+        except Exception as e:
+            self._audit(t, "system", f"Could not re-check the Model Card before approval ({type(e).__name__}); proceeding")
+            return None
+        if found and found.sla.model_dump() != t.report["sla"]:
+            return "The Model Card thresholds changed after this analysis was run."
+        return None
 
     def _execute(self, tid: str, decision: str, creds: Optional[Credentials], approver: str) -> None:
         t = self._tasks[tid]
@@ -316,6 +363,7 @@ class Orchestrator:
                 return self._set(t, TaskState.FAILED, f"Option **{option.title}** was approved but every action failed:\n{summary}")
             self._audit(t, "system", "Task completed")
             self._set(t, TaskState.COMPLETED, f"**{option.title}** approved by {approver}.\n\n{summary}")
+            self._publish_property(t, client)
         except Exception as e:
             log.exception("execution failed")
             self._set(t, TaskState.FAILED, f"Remediation failed: {e}")

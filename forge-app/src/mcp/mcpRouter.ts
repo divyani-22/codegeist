@@ -52,5 +52,9 @@ export function summariseReport(r: any) {
       : null,
     slaBreaches: (r.sla_checks ?? []).filter((c: any) => !c.passed).map((c: any) => ({ check: c.name, threshold: c.threshold, observed: c.observed, detail: c.detail })),
     rootCause: r.root_cause_short ?? r.root_cause,
+    incidentKind: r.incident_kind ?? null,
+    precisionDrop: r.confidence
+      ? { verdict: r.confidence.verdict, ci95Points: r.confidence.drop_ci_pp ?? null, note: r.confidence.reason ?? null }
+      : null,
   };
 }

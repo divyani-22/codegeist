@@ -1,7 +1,8 @@
 """REST endpoints used by the Forge app (Custom UI via resolver -> invokeRemote). All require a FIT."""
 from __future__ import annotations
 
-import io
+import asyncio
+from dataclasses import asdict
 from typing import Optional
 
 import pandas as pd
@@ -16,6 +17,8 @@ from .atlassian.client import approver_name
 from .atlassian.client import ISSUE_KEY
 from .auth.fit_verifier import FitClaims, require_fit
 from .datasets.scenarios import SCENARIOS, find_version, load_scenario_data
+from .ml.badge import build_property
+from .ml.csvio import read_csv_text
 from .ml.pipeline import run_diagnostics
 from .ml.schemas import SlaThresholds
 
@@ -56,6 +59,20 @@ def scenarios(_: FitClaims = Depends(require_fit)):
              "sla": s.sla.model_dump()} for s in SCENARIOS.values()]
 
 
+@api.get("/selftest")
+async def selftest(trials: int = 3, _: FitClaims = Depends(require_fit)):
+    """Detector self-test: plants known faults in synthetic data and reports what the engine actually catches."""
+    import time
+
+    from benchmarks.engine_benchmark import run as run_benchmark
+
+    n = max(1, min(trials, 5))  # capped: this runs the real engine and must stay cheap on a free tier
+    t0 = time.perf_counter()
+    result = await asyncio.to_thread(run_benchmark, n)
+    result["seconds"] = round(time.perf_counter() - t0, 2)
+    return result
+
+
 @api.post("/diagnostics/scenario/{scenario_id}")
 async def scenario_report(scenario_id: str, _: FitClaims = Depends(require_fit)):
     sc = SCENARIOS.get(scenario_id)
@@ -73,7 +90,7 @@ async def _read_csv(f: UploadFile) -> pd.DataFrame:
     if len(raw) > MAX_CSV_BYTES:
         raise HTTPException(413, f"{f.filename}: file larger than {MAX_CSV_BYTES // (1024 * 1024)} MB")
     try:
-        df = pd.read_csv(io.BytesIO(raw))
+        df = read_csv_text(raw)
     except Exception:
         raise HTTPException(400, f"{f.filename}: not a readable CSV")
     if df.empty or len(df.columns) > 200:
@@ -108,7 +125,7 @@ class CsvJson(BaseModel):
 async def csv_json_report(body: CsvJson, _: FitClaims = Depends(require_fit)):
     """Same as /diagnostics/csv but takes CSV text in JSON (used by the Forge resolver)."""
     try:
-        ref, prod = pd.read_csv(io.StringIO(body.reference)), pd.read_csv(io.StringIO(body.production))
+        ref, prod = read_csv_text(body.reference), read_csv_text(body.production)
     except Exception:
         raise HTTPException(400, "could not parse CSV")
     if ref.empty or prod.empty or len(ref.columns) > 200:
@@ -120,9 +137,61 @@ async def csv_json_report(body: CsvJson, _: FitClaims = Depends(require_fit)):
         raise HTTPException(400, str(e))
 
 
+class VerifyFixBody(BaseModel):
+    reference: str = Field(max_length=MAX_CSV_BYTES)
+    production_before: str = Field(max_length=MAX_CSV_BYTES)
+    production_after: str = Field(max_length=MAX_CSV_BYTES)
+    model_name: str = Field("Uploaded model", max_length=80)
+    model_version: str = Field("custom", max_length=20)
+    min_precision: float = Field(0.90, ge=0, le=1)
+    max_psi: float = Field(0.20, ge=0)
+    max_null_rate: float = Field(0.02, ge=0, le=1)
+
+
+@api.post("/diagnostics/verify-fix")
+async def verify_fix(body: VerifyFixBody, _: FitClaims = Depends(require_fit)):
+    """Runs the same reference and thresholds against production data from before and after a fix and compares them."""
+    from .ml.verify_fix import compare_runs
+
+    try:
+        ref = read_csv_text(body.reference)
+        before = read_csv_text(body.production_before)
+        after = read_csv_text(body.production_after)
+    except Exception:
+        raise HTTPException(400, "could not parse CSV")
+    if ref.empty or before.empty or after.empty or len(ref.columns) > 200:
+        raise HTTPException(400, "empty or too wide CSV")
+    sla = SlaThresholds(min_precision=body.min_precision, max_psi=body.max_psi, max_null_rate=body.max_null_rate)
+
+    def run():
+        return compare_runs(run_diagnostics(ref, before, body.model_name, body.model_version, sla),
+                            run_diagnostics(ref, after, body.model_name, body.model_version, sla))
+
+    try:
+        return asdict(await run_in_threadpool(run))
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
+
 @api.get("/issues/{key}/state")
 def issue_state(key: str, _: FitClaims = Depends(require_fit), orch: Orchestrator = Depends(get_orchestrator)):
     return _state(orch, _key(key))
+
+
+@api.get("/models")
+def list_models(_: FitClaims = Depends(require_fit), orch: Orchestrator = Depends(get_orchestrator)):
+    """One latest entry per monitored model, in the issue-property shape (feeds the Teamwork Graph connector)."""
+    return {"models": [{"issueKey": t.issue_key, "property": build_property(t.report, t.state.value, t.decision)}
+                       for t in orch.latest_per_model()[:200]]}
+
+
+@api.get("/models/{name}/badge")
+def model_badge(name: str, _: FitClaims = Depends(require_fit), orch: Orchestrator = Depends(get_orchestrator)):
+    """Latest analysed incident for a model, in the same flat shape as the Jira issue property (feeds the Confluence byline)."""
+    t = orch.latest_for_model(name[:80])
+    if not t:
+        return {"found": False}
+    return {"found": True, "issueKey": t.issue_key, "property": build_property(t.report, t.state.value, t.decision)}
 
 
 @api.post("/issues/{key}/diagnose")

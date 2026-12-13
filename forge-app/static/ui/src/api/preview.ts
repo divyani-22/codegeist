@@ -1,8 +1,11 @@
 /** Local preview data layer (never bundled into behaviour inside Jira: only reached when getContext() fails). */
 import fixtures from './fixtures/reports.json';
 import type {
-  AuditEntry, BlastRadiusView, DiagnosticReport, IntegrationStatus, LedgerViewResult, IssueState, MonitoredModel, ProjectOverview, RemediationId, SeedResult,
+  AuditEntry, BlastRadiusView, DiagnosticReport, IntegrationStatus, LedgerViewResult, TamperDrillView, IssueState, MonitoredModel, ProjectOverview, RemediationId, SeedResult,
 } from '../../../../src/types/diagnostics';
+
+import selftestFixture from './fixtures/selftest.json';
+import { IS_REPLAY, shouldCallAgent } from './replay';
 
 const AGENT = (import.meta.env.VITE_AGENT_URL as string | undefined) ?? 'http://localhost:8000';
 const reports = fixtures as unknown as Record<string, DiagnosticReport>;
@@ -10,12 +13,23 @@ const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 async function liveReport(id: string): Promise<DiagnosticReport> {
   try {
+    if (!shouldCallAgent(IS_REPLAY)) return reports[id];
     const r = await fetch(`${AGENT}/api/diagnostics/scenario/${id}`, { method: 'POST', signal: AbortSignal.timeout(1500) });
     if (r.ok) return (await r.json()) as DiagnosticReport;
   } catch {
     /* agent not running: use bundled fixtures */
   }
   return reports[id];
+}
+
+/** Replay: no agent is contacted, so say so. Local preview: a real health probe, never an assumed "reachable". */
+async function agentStatus(): Promise<IntegrationStatus['agent']> {
+  if (!shouldCallAgent(IS_REPLAY)) return { reachable: false, detail: 'public replay: no agent is called' };
+  try {
+    return { reachable: (await fetch(`${AGENT}/health`, { signal: AbortSignal.timeout(1500) })).ok };
+  } catch {
+    return { reachable: false, detail: 'local agent not running' };
+  }
 }
 
 function scenarioFor(summary: string): string {
@@ -49,7 +63,7 @@ function snapshot(key: string): IssueState {
       model: s.report.model_name,
       headline: `2 earlier incidents mention ${s.report.model_name}. Most recent recorded decision: rollback on ML-0 (Done).`,
       incidents: [
-        { key: 'ML-0', summary: `${s.report.model_name} v2.3 precision dip after feature store migration`, status: 'Done', done: true, decision: 'rollback', created: '2026-03-02' },
+        { key: 'ML-0', summary: `${s.report.model_name} ${s.report.sla.previous_stable_version} precision dip after feature store migration`, status: 'Done', done: true, decision: 'rollback', created: '2026-03-02' },
         { key: 'ML-9', summary: `${s.report.model_name} latency alert`, status: 'To Do', done: false, decision: null, created: '2026-02-11' },
       ],
       pages: [{ title: `Postmortem: ${s.report.model_name} March incident`, url: '#' }], byDecision: { rollback: ['ML-0'] },
@@ -134,6 +148,15 @@ export async function previewInvoke<T>(name: string, payload: Record<string, unk
     }
     case 'ledger.view':
       return (await previewLedger(new URLSearchParams(location.search).get('issue') ?? key)) as T;
+    case 'ledger.drill': {
+      // Same idea as the server drill: edit one entry on an in-memory copy and re-hash it; the stored hash no longer matches.
+      const led = await previewLedger(new URLSearchParams(location.search).get('issue') ?? key);
+      if (!led.entries.length) return { ran: false, detected: false, originalValid: true } as TamperDrillView as T;
+      const at = Math.floor(led.entries.length / 2);
+      const e = led.entries[at];
+      const rehash = await sha([e.index, e.timestamp, e.issueKey, `${e.actor} (edited)`, e.eventType, e.payloadHash, e.prevHash].join('|'));
+      return { ran: true, tamperedIndex: at, detected: rehash !== e.entryHash, brokenAt: at, reason: 'entry content does not match its hash', originalValid: true } as TamperDrillView as T;
+    }
     case 'twg.blastRadius':
       return {
         source: 'jira-fallback', owningTeams: payload.owner ? [{ name: String(payload.owner), memberCount: null }] : [],
@@ -142,7 +165,7 @@ export async function previewInvoke<T>(name: string, payload: Record<string, unk
       } as BlastRadiusView as T;
     case 'integrations.status':
       return {
-        agent: { reachable: true }, twg: { reachable: false, detail: 'preview mode: Teamwork Graph is not called' },
+        agent: await agentStatus(), twg: { reachable: false, detail: 'preview mode: Teamwork Graph is not called' },
         ledger: { entries: Object.keys(sims).length * 4, issues: Object.keys(sims).length, allValid: true },
       } as IntegrationStatus as T;
     case 'fleet.overview':
@@ -157,9 +180,34 @@ export async function previewInvoke<T>(name: string, payload: Record<string, unk
         issues: Object.entries(TICKETS).map(([k, v]) => ({ key: k, summary: v.summary, url: `?issue=${k}`, modelCardUrl: '#', scenario: v.scenario })),
       } as SeedResult as T;
     }
+    case 'project.verifyFix': {
+      if (shouldCallAgent(IS_REPLAY)) {
+        try {
+          const r = await fetch(`${AGENT}/api/diagnostics/verify-fix`, {
+            method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload), signal: AbortSignal.timeout(30000),
+          });
+          if (r.ok) return (await r.json()) as T;
+          throw new Error(((await r.json()) as { detail?: string }).detail ?? `Agent returned ${r.status}`);
+        } catch (e) {
+          if (e instanceof TypeError || e instanceof DOMException) throw new Error('Verifying a fix needs the local agent: run `npm run dev:agent` (see README).');
+          throw e;
+        }
+      }
+      throw new Error('Verifying a fix is not available in the public replay. Run ModelAudit locally or install it in Jira (see README).');
+    }
+    case 'project.selftest': {
+      try {
+        if (shouldCallAgent(IS_REPLAY)) {
+          const r = await fetch(`${AGENT}/api/selftest`, { signal: AbortSignal.timeout(20000) });
+          if (r.ok) return (await r.json()) as T;
+        }
+      } catch { /* agent not running: show the recorded benchmark */ }
+      return selftestFixture as unknown as T;
+    }
     case 'project.scenarioReport':
       return (await liveReport(String(payload.id))) as T;
     case 'project.csvReport': {
+      if (!shouldCallAgent(IS_REPLAY)) throw new Error('CSV analysis is not available in the public replay. Run ModelAudit locally or install it in Jira (see README).');
       try {
         const r = await fetch(`${AGENT}/api/diagnostics/csv-json`, {
           method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload), signal: AbortSignal.timeout(20000),
