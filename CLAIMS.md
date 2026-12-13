@@ -18,8 +18,6 @@ Tiers: **tested** (an automated test in this repo covers it), **seen-in-preview*
 | Jira indexes the JQL aliases and the byline renders on a real Confluence site (the manifest passes Forge's offline validator only) | needs-deployed-site | `forge-app/manifest.yml` |
 | The workflow validator blocks a degraded, undecided incident, passes healthy, completed and unrelated issues, fails open without leaking errors, and is wired in the manifest | tested | `forge-app/test/workflowValidator.test.ts` |
 | The validator blocks a real Jira transition and Jira passes the issue key or id as assumed | needs-deployed-site | `forge-app/manifest.yml` |
-| The Bitbucket merge check blocks a degraded, undecided linked incident, passes unrelated and healthy or decided pull requests, fails closed without leaking errors, and follows the documented payload, response and scope | tested | `forge-app/test/mergeCheck.test.ts` |
-| The merge check runs inside Bitbucket and the pull-request API call works as assumed | needs-deployed-site | `forge-app/manifest.yml` |
 | The Automation action returns no errors for a healthy model, an errors list for a blocked one, a usage error for a bad issue key, and fails closed without leaking errors | tested | `forge-app/test/automationAction.test.ts` |
 | The action appears and runs inside Jira Automation (including without a custom config form) | needs-deployed-site | `forge-app/manifest.yml` |
 | The graph connector maps a model to a documented software-service object with workspace permissions and summary-only data, handles create, update and delete, fails visibly on rejected objects and never leaks errors | tested | `forge-app/test/graphConnector.test.ts` |

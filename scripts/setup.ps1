@@ -128,7 +128,7 @@ try {
   Push-Location (Join-Path $root "forge-app")
   Run "forge-app tests" { npm test }
   $env:REMOTE_BASE_URL = $Backend
-  Run "forge lint (expect 0 errors, 1 app.rovo warning)" { forge lint }
+  Run "forge lint" { forge lint }
   Pop-Location
 
   # ---------------------------------------------------------------- 7. deploy (opt-in)
