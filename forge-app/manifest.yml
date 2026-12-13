@@ -7,7 +7,11 @@ app:
 
 environment:
   variables:
-    - REMOTE_BASE_URL   # public HTTPS URL of agent-backend, set with: forge variables set REMOTE_BASE_URL https://...
+    # Public HTTPS URL of agent-backend (domain only: no path or query). Read from the shell environment when a Forge
+    # command parses this file; the default is used when it is not set. To use your own backend:
+    #   $env:REMOTE_BASE_URL = "https://<your-backend-domain>"
+    - key: REMOTE_BASE_URL
+      default: "https://modelaudit-agent.onrender.com"
 
 modules:
   # Assignable / @mentionable AI teammate, served by the remote A2A 1.0 agent.
