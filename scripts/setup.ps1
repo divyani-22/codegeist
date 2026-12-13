@@ -110,7 +110,7 @@ try {
   # ---------------------------------------------------------------- 5. local manifest app id
   Step "5. Manifest app ID (LOCAL ONLY, never commit)"
   $manifest = Join-Path $root "forge-app\manifest.yml"
-  $text = Get-Content $manifest -Raw
+  $text = [System.IO.File]::ReadAllText($manifest, (New-Object System.Text.UTF8Encoding($false)))  # not Get-Content: Windows PowerShell 5.1 would read UTF-8 as ANSI and corrupt non-ASCII characters
   if ($text -match "(?m)^\s+id:\s*ari:cloud:ecosystem::app/") {
     Ok "manifest already has an app id"
   } elseif ($text -match "(?m)^\s*# id: ari:cloud:ecosystem::app/REPLACE.*$") {
