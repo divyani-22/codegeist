@@ -16,6 +16,7 @@ Items marked **(verify)** describe behaviour that has not yet been confirmed on 
 | Not entering | Best Marketplace published app |
 | Installation link | **[sharing link from the Developer Console, see section 5]** |
 | Demo video | **[public YouTube URL, under 5 minutes]** |
+| No-install demo (extra "Try it out" link) | `https://divyani-22.github.io/codegeist/` (recorded sample data, not connected to Jira; say so in the label) |
 | Source code | `https://github.com/divyani-22/codegeist` (branch `claude/great-darwin-op0s7b`) |
 | Deadline | **[confirm on the Devpost page; not yet confirmed]** |
 

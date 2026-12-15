@@ -26,7 +26,7 @@ cd forge-app/static/ui && npm ci && npm run dev      # http://localhost:5173
 6. The verdict card shows a 95% bootstrap interval for the precision drop. On the healthy scenario it says the drop "could be sampling noise"; with too few predicted positives it says there is not enough data instead of giving a verdict.
 7. Switch theme with `?theme=dark`.
 
-A static **public replay** of the UI (recorded sample results, no Jira, no agent) is built by `.github/workflows/replay.yml`. It goes live only after a repo admin enables GitHub Pages with the source set to GitHub Actions; until then, use the local preview above.
+A static **public replay** of the UI (recorded sample data, no Jira, no agent) is live at https://divyani-22.github.io/codegeist/ . It needs no install and no login; it is a preview, not a connection to a real site. It is built by `.github/workflows/replay.yml`.
 
 Running inside Jira needs a deployed app and a Confluence Model Card; see `README.md` and `scripts/setup.ps1`.
 
