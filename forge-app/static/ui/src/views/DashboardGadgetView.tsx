@@ -9,6 +9,25 @@ import { healthColor, severityLabel, severityTone } from '../components/format';
 
 const GADGET_LOZENGE = { critical: 'Critical drift', warning: 'Moderate drift', healthy: 'Healthy' } as const;
 
+function FleetBar({ models }: { models: ProjectOverview['models'] }) {
+  const n = { critical: 0, warning: 0, healthy: 0, unchecked: 0 };
+  models.forEach((m) => { if (m.severity === 'critical') n.critical++; else if (m.severity === 'warning') n.warning++; else if (m.severity === 'healthy') n.healthy++; else n.unchecked++; });
+  const parts = [
+    { k: 'critical', label: 'Critical', cls: 'ma-seg--red', v: n.critical },
+    { k: 'warning', label: 'Moderate', cls: 'ma-seg--orange', v: n.warning },
+    { k: 'healthy', label: 'Healthy', cls: 'ma-seg--green', v: n.healthy },
+    { k: 'unchecked', label: 'Not checked', cls: 'ma-seg--grey', v: n.unchecked },
+  ].filter((p) => p.v > 0);
+  return (
+    <div className="ma-fleetbar">
+      <div className="ma-fleetbar__bar" role="img" aria-label={parts.map((p) => `${p.v} ${p.label.toLowerCase()}`).join(', ')}>
+        {parts.map((p) => <span key={p.k} className={p.cls} style={{ flexGrow: p.v }} />)}
+      </div>
+      <ul className="ma-fleetbar__legend">{parts.map((p) => <li key={p.k}><span className={`ma-swatch ${p.cls}`} />{p.v} {p.label.toLowerCase()}</li>)}</ul>
+    </div>
+  );
+}
+
 export function DashboardGadgetView({ bridge }: { bridge: Bridge }) {
   const [ov, setOv] = useState<ProjectOverview | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -59,6 +78,8 @@ export function DashboardGadgetView({ bridge }: { bridge: Bridge }) {
           <p style={{ margin: 0 }}>Open the ModelAudit page in a Jira project and choose <strong>Seed Demo Workspace</strong>, or add a Confluence page titled “Model Card: &lt;name&gt; &lt;version&gt;”.</p>
         </div>
       )}
+
+      {ov && ov.models.length > 0 && <FleetBar models={ov.models} />}
 
       {ov && ov.models.length > 0 && (
         <ul className="ma-gadget__list" aria-label="Models">

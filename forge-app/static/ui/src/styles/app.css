@@ -505,3 +505,16 @@ body { background-image: linear-gradient(180deg, var(--ds-background-accent-blue
 .ma-gadget__stat--green { background: var(--ds-background-accent-green-subtler); }
 .ma-gadget__stat--purple { background: var(--ds-background-accent-purple-subtler); }
 .ma-gadget__item { border-top: 0; margin-top: var(--ds-space-075); padding: var(--ds-space-100) var(--ds-space-150); border-radius: var(--ds-radius-large); background: var(--ds-surface-raised); box-shadow: var(--ds-shadow-raised); }
+
+/* Gadget: fleet split bar, and the replay stage that shows it at real dashboard size */
+.ma-fleetbar { display: grid; gap: var(--ds-space-075); }
+.ma-fleetbar__bar { display: flex; gap: 3px; height: 12px; border-radius: var(--ds-radius-full); overflow: hidden; }
+.ma-fleetbar__bar span { display: block; min-width: 8px; }
+.ma-seg--red { background: var(--ds-chart-danger); }
+.ma-seg--orange { background: var(--ds-chart-warning); }
+.ma-seg--green { background: var(--ds-chart-success); }
+.ma-seg--grey { background: var(--ds-background-neutral-bold); }
+.ma-fleetbar__legend { display: flex; flex-wrap: wrap; gap: var(--ds-space-050) var(--ds-space-200); list-style: none; margin: 0; padding: 0; font: var(--ds-font-body-small); color: var(--ds-text); }
+.ma-stage { display: grid; align-content: start; justify-items: center; gap: var(--ds-space-200); padding: var(--ds-space-500, 40px) var(--ds-space-200); min-height: 100vh; background: var(--ds-surface-sunken); }
+.ma-stage__cap { margin: 0; color: var(--ds-text); font: var(--ds-font-body); text-align: center; }
+.ma-stage__frame { align-self: start; width: min(440px, 100%); border: var(--ds-border-width) solid var(--ds-border); border-radius: var(--ds-radius-xlarge, 14px); overflow: hidden; background: var(--ds-surface-raised); box-shadow: var(--ds-shadow-overlay); }

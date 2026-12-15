@@ -52,7 +52,9 @@ function App() {
         </div>
       )}
       {IS_REPLAY && !new URLSearchParams(window.location.search).has('view') && !new URLSearchParams(window.location.search).has('issue') ? <ReplayLanding />
-        : bridge.context.kind === 'dashboardGadget' ? <DashboardGadgetView bridge={bridge} />
+        : bridge.context.kind === 'dashboardGadget' ? (bridge.context.mode === 'preview'
+          ? <div className="ma-stage"><p className="ma-stage__cap">This is the gadget at its real size, as it sits on a Jira dashboard.</p><div className="ma-stage__frame"><DashboardGadgetView bridge={bridge} /></div></div>
+          : <DashboardGadgetView bridge={bridge} />)
         : bridge.context.kind === 'projectPage' ? <ProjectControlRoom bridge={bridge} />
         : bridge.context.kind === 'confluenceAbout' ? <ConfluenceAbout />
         : <IssuePanelView bridge={bridge} />}
