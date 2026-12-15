@@ -1,20 +1,142 @@
-# ModelAudit
+<div align="center">
 
-**An assignable AI teammate for ML incidents, built on Atlassian Forge for Codegeist 2026.**
+# 🔍 ModelAudit
 
-When a production model degrades, someone files a Jira bug. Today an engineer then hunts for the Confluence Model Card, writes ad-hoc notebooks, searches for the cohort that broke, debates rollback vs. hotfix, and files the follow-ups by hand.
+### The assignable AI teammate for ML incidents
 
-With ModelAudit you **assign the Jira issue to ModelAudit** (or `@mention` it, or use the issue panel). It:
+**Assign a Jira bug to `@ModelAudit`. It reads your Confluence Model Card, finds the exact failing cohort with real statistics, waits for a human decision, then files the follow-ups.**
 
-1. **`working`** – reads the issue and the linked Confluence Model Card (SLA thresholds), then runs real statistical drift and cohort slice-failure analysis.
-2. **`input-required`** – pauses with the quantified findings (health score, drifted features, the exact failing cohort, SLA breaches) and three remediation options.
-3. **`completed`** – after a human approves, creates the Jira subtasks, labels and diagnostic attachment, and appends an audit entry to the Model Card's changelog table in Confluence.
+![Atlassian Forge](https://img.shields.io/badge/Atlassian-Forge-0052CC?logo=atlassian&logoColor=white)
+![Rovo Agent](https://img.shields.io/badge/Rovo-Agent%20%C2%B7%20A2A%201.0-6554C0)
+![Forge MCP](https://img.shields.io/badge/Forge-MCP%20server-00875A)
+![Teamwork Graph](https://img.shields.io/badge/Teamwork-Graph-FF8B00)
+![No paid LLM](https://img.shields.io/badge/Paid%20LLM-none-36B37E)
+![Human approval](https://img.shields.io/badge/Human-approval%20required-DE350B)
 
-No paid LLM is used anywhere. All analysis is deterministic Python (`numpy`, `pandas`, `scipy`).
+*Built for Atlassian Codegeist 2026 &middot; category: Apps for Software Teams*
+
+</div>
+
+---
+
+## 😩 The problem
+
+A production model degrades. Someone files a Jira bug. Then an engineer hunts for the Confluence Model Card, writes an ad-hoc notebook, searches for the cohort that broke, argues rollback vs. hotfix, and files the follow-ups by hand. The evidence lives in three places and the team's memory of last time lives in none.
+
+## ✨ What ModelAudit does
+
+```mermaid
+flowchart LR
+  A([🐞 Jira bug<br/>assigned to ModelAudit]) --> B[📖 Reads the Confluence<br/>Model Card SLA]
+  B --> C[📊 Runs drift + cohort<br/>slice analysis]
+  C --> D{{⏸ input-required<br/>findings + 3 options}}
+  D -->|👤 human approves| E[✅ Subtasks + labels<br/>+ report attached]
+  E --> F[📝 Audit row added to<br/>the Model Card changelog]
+  D -. no approval .-> G[🚫 Nothing is written]
+  style A fill:#DEEBFF,stroke:#0052CC,color:#172B4D
+  style D fill:#FFF0B3,stroke:#FF991F,color:#172B4D
+  style E fill:#E3FCEF,stroke:#00875A,color:#172B4D
+  style F fill:#E3FCEF,stroke:#00875A,color:#172B4D
+  style G fill:#FFEBE6,stroke:#DE350B,color:#172B4D
+```
+
+| | Step | What happens |
+|---|---|---|
+| 1 | **`working`** | Reads the issue and the linked Confluence Model Card (SLA thresholds), then runs real statistical drift and cohort slice-failure analysis |
+| 2 | **`input-required`** | Pauses with the quantified findings (health score, drifted features, the exact failing cohort, SLA breaches) and three remediation options |
+| 3 | **`completed`** | After a human approves, creates the Jira subtasks, labels and diagnostic attachment, and appends an audit entry to the Model Card's changelog table |
+
+> **No paid LLM is used anywhere.** All analysis is deterministic Python (`numpy`, `pandas`, `scipy`), so every result is reproducible and explainable.
 
 **Judges:** start with [`JUDGES.md`](JUDGES.md) (criteria map, five-minute path, measured results and honest limits).
 
 **Project documents:** [`CLAIMS.md`](CLAIMS.md) (what each claim rests on) · [`SKILL.md`](SKILL.md) (the MCP tools) · [`PRIVACY.md`](PRIVACY.md) · [`TERMS.md`](TERMS.md) · [`SECURITY.md`](SECURITY.md) · [`docs/SUBMISSION.md`](docs/SUBMISSION.md) (Devpost text) · [`docs/DEMO_SCRIPT.md`](docs/DEMO_SCRIPT.md) · [`docs/MARKETPLACE_LISTING.md`](docs/MARKETPLACE_LISTING.md).
+
+## 🔄 One incident, end to end
+
+```mermaid
+sequenceDiagram
+  autonumber
+  actor Eng as 👤 Engineer
+  participant J as Jira
+  participant F as Forge app
+  participant B as ModelAudit backend
+  participant C as Confluence
+  Eng->>J: Assign bug to @ModelAudit
+  J->>F: A2A task (signed Forge token)
+  F->>B: Forward task + OAuth token
+  B->>C: Read Model Card (SLA thresholds)
+  B->>B: Drift tests + cohort slice miner
+  B-->>J: working, then input-required
+  Note over B,J: Findings and 3 options.<br/>Nothing is changed yet.
+  Eng->>J: "Proceed with Option B"
+  B->>J: Create subtasks, label, attach report
+  B->>C: Append changelog row
+  B-->>J: completed
+```
+
+### 🚦 Task states
+
+```mermaid
+stateDiagram-v2
+  [*] --> working: assigned or Run diagnostics
+  working --> input_required: findings ready
+  input_required --> input_required: Model Card changed, stale approval refused, nothing written
+  input_required --> completed: human approves an option
+  completed --> [*]
+  state "input-required" as input_required
+```
+
+### 🧭 The three options a human chooses between
+
+```mermaid
+flowchart TB
+  D{{Human decision}} --> R[⏪ Rollback<br/>revert to the last stable version]
+  D --> P[🩹 Patch + retrain<br/>fix the failing cohort upstream]
+  D --> M[👁 Accept + monitor<br/>log an SLA exception]
+  R --> RO[Rollback subtask<br/>label ml-rollback-approved]
+  P --> PO[Patch and retrain subtasks<br/>label ml-remediation-planned]
+  M --> MO[Rationale recorded<br/>exception in the Model Card]
+  RO & PO & MO --> L[(🔗 SHA-256 audit ledger<br/>+ Confluence changelog row)]
+  style D fill:#FFF0B3,stroke:#FF991F,color:#172B4D
+  style L fill:#EAE6FF,stroke:#6554C0,color:#172B4D
+```
+
+### 📐 How the health score is built
+
+A transparent five-pillar formula. The report shows every deduction, so the number is never a black box.
+
+```mermaid
+pie showData title Health score weights (out of 100)
+  "Performance" : 35
+  "Drift stability" : 25
+  "Data quality" : 20
+  "Confidence calibration" : 10
+  "Class balance" : 10
+```
+
+## 🧩 Platform coverage
+
+| Module | What it gives the user | Prize track |
+|---|---|---|
+| `rovo:agentConnector` | Assign or `@mention` ModelAudit on a Jira issue (A2A 1.0) | Best Agents |
+| `rovo:agent` + `rovo:skill` | ModelAudit Advisor in Rovo Chat, a reusable skill with three actions | Best Agents |
+| `rovo:mcp` | A Forge MCP server exposing three read-only tools | Best app with Atlassian MCP |
+| Teamwork Graph service | Owning teams and reviewers, labelled as Teamwork Graph only when the graph returns data | Best apps with Teamwork Graph |
+| `jira:issuePanel` | Findings, evidence tabs, approval buttons, ledger | Apps for Software Teams |
+| `jira:projectPage` | Fleet health, demo seeder, CSV upload check | Apps for Software Teams |
+| `jira:dashboardGadget` | Fleet health on any dashboard | Apps for Software Teams |
+| Forge KVS ledger | Tamper-evident SHA-256 hash chain of every event | Apps for Software Teams |
+
+## 🛡️ Why you can trust it
+
+- 👤 **Human in the loop.** Nothing is written to Jira or Confluence until a person approves an option.
+- 🔗 **Tamper-evident audit ledger.** Each event is chained with SHA-256 and a **Verify Integrity** button recomputes the whole chain. It is tamper-*evident*, not tamper-proof; see the limits below.
+- ⏱ **Stale-approval protection.** If the Model Card thresholds change after the analysis, the approval is refused and nothing is written.
+- 🧪 **Evidence receipts.** Reports carry SHA-256 fingerprints of the data and thresholds, so a replay must reproduce the result.
+- 🎯 **Honest labels.** The Teamwork Graph label appears only when the graph actually returned data; otherwise the card says it is derived from Jira and the Model Card.
+
+> The synthetic benchmark and the demo scenarios are data we planted ourselves. They test the detector, not real-world accuracy. See [`JUDGES.md`](JUDGES.md) and [`CLAIMS.md`](CLAIMS.md) for exactly what is tested and what is not yet confirmed on a live site.
 
 ## Architecture
 
@@ -28,7 +150,7 @@ flowchart LR
   subgraph Forge["Forge app (Node 22)"]
     RES[Resolvers<br/>kvs: seed + cache]
     SEED[Seeder service]
-    CONN[rovo:agentConnector<br/>A2A 1.0 JSON-RPC<br/>GetTask polling (push implemented, see below)]
+    CONN["rovo:agentConnector<br/>A2A 1.0 JSON-RPC<br/>GetTask polling (push implemented, see below)"]
   end
   subgraph Remote["agent-backend (FastAPI, Docker)"]
     FIT[FIT JWT verifier<br/>Atlassian JWKS]
