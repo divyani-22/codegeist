@@ -53,7 +53,17 @@ function App() {
       )}
       {IS_REPLAY && !new URLSearchParams(window.location.search).has('view') && !new URLSearchParams(window.location.search).has('issue') ? <ReplayLanding />
         : bridge.context.kind === 'dashboardGadget' ? (bridge.context.mode === 'preview'
-          ? <div className="ma-stage"><p className="ma-stage__cap">This is the gadget at its real size, as it sits on a Jira dashboard.</p><div className="ma-stage__frame"><DashboardGadgetView bridge={bridge} /></div></div>
+          ? <div className="ma-stage">
+            <p className="ma-stage__cap">Illustration of a Jira dashboard. The ModelAudit gadget is real; the two neighbouring tiles are placeholders.</p>
+            <div className="ma-board">
+              <div className="ma-board__bar" aria-hidden="true"><span>Dashboards</span><span>/</span><span>ML team overview</span></div>
+              <div className="ma-board__grid">
+                <div className="ma-board__tile" aria-hidden="true"><span className="ma-skel" style={{ width: '45%', height: 14 }} /><span className="ma-skel" style={{ width: '90%', height: 10 }} /><span className="ma-skel" style={{ width: '70%', height: 10 }} /><span className="ma-skel" style={{ width: '80%', height: 10 }} /></div>
+                <div className="ma-stage__frame"><DashboardGadgetView bridge={bridge} /></div>
+                <div className="ma-board__tile" aria-hidden="true"><span className="ma-skel" style={{ width: '55%', height: 14 }} /><span className="ma-skel" style={{ width: '100%', height: 56 }} /><span className="ma-skel" style={{ width: '60%', height: 10 }} /></div>
+              </div>
+            </div>
+          </div>
           : <DashboardGadgetView bridge={bridge} />)
         : bridge.context.kind === 'projectPage' ? <ProjectControlRoom bridge={bridge} />
         : bridge.context.kind === 'confluenceAbout' ? <ConfluenceAbout />

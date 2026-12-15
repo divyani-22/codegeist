@@ -1,0 +1,148 @@
+1
+00:00:00,000 --> 00:00:05,373
+When a machine-learning model degrades,
+the evidence is scattered.
+
+2
+00:00:05,373 --> 00:00:14,897
+The bug is in Jira, the thresholds are in
+a Confluence Model Card, and the analysis
+is in a notebook nobody has open.
+
+3
+00:00:14,897 --> 00:00:19,700
+ModelAudit pulls it together, and a person
+stays in charge.
+
+4
+00:00:20,000 --> 00:00:24,832
+ModelAudit is an assignable Rovo agent.
+
+5
+00:00:24,832 --> 00:00:34,868
+One click seeds a demo workspace: three
+Model Cards and three linked Jira issues.
+
+6
+00:00:34,868 --> 00:00:39,700
+Running it twice creates no duplicates.
+
+7
+00:00:40,000 --> 00:00:44,683
+I assign this FraudShield bug to
+ModelAudit.
+
+8
+00:00:44,683 --> 00:00:58,839
+It reads the SLA limits from the Model
+Card, runs drift statistics, and finds the
+failing cohort: Android 14 with a missing
+zip code.
+
+9
+00:00:58,839 --> 00:01:06,928
+That is fourteen percent of traffic and
+ninety percent of the excess errors.
+
+10
+00:01:06,928 --> 00:01:10,866
+There is no paid language model here.
+
+11
+00:01:10,866 --> 00:01:19,700
+It is deterministic numpy and scipy, so
+the same data always gives the same
+answer.
+
+12
+00:01:20,000 --> 00:01:36,273
+It also searches Jira and Confluence for
+earlier incidents on this model and shows
+what the team decided before.
+
+13
+00:01:36,273 --> 00:01:44,700
+It reports facts only, and never claims an
+old fix worked.
+
+14
+00:01:45,000 --> 00:02:02,672
+The tabs show the failing cohort, the day
+the problem started, and which features
+moved.
+
+15
+00:02:02,672 --> 00:02:09,700
+Every number comes from the engine.
+
+16
+00:02:10,000 --> 00:02:26,454
+The precision drop comes with a ninety-
+five percent interval, and with too little
+data it says so instead of guessing.
+
+17
+00:02:26,454 --> 00:02:39,700
+The receipt fingerprints the inputs, so
+anyone can replay the analysis and get the
+same result.
+
+18
+00:02:40,000 --> 00:02:49,647
+Now it pauses and asks me. Rollback, patch
+and retrain, or accept and monitor.
+
+19
+00:02:49,647 --> 00:02:55,954
+Nothing changes until I approve. I choose
+Option B.
+
+20
+00:02:55,954 --> 00:03:08,817
+Two subtasks, a label and the report
+appear in Jira, and a new row is added to
+the Model Card changelog.
+
+21
+00:03:08,817 --> 00:03:19,700
+If the Model Card limits had changed after
+the analysis, this approval would be
+refused.
+
+22
+00:03:20,000 --> 00:03:30,385
+Every step is chained with SHA-256. Verify
+Integrity recomputes the chain.
+
+23
+00:03:30,385 --> 00:03:37,122
+In the tamper drill, one edited entry is
+caught.
+
+24
+00:03:37,122 --> 00:03:44,700
+It is tamper-evident, not tamper-proof,
+and we say so.
+
+25
+00:03:45,000 --> 00:03:55,409
+The project page and dashboard gadget show
+fleet health at a glance, and flag a model
+that breaches its limits with no open
+ticket.
+
+26
+00:03:55,409 --> 00:03:59,700
+The agent runs on a backend we host
+outside Atlassian.
+
+27
+00:04:00,000 --> 00:04:08,783
+ModelAudit is Forge, Jira, Confluence and
+Rovo, with a deterministic Python engine
+behind them.
+
+28
+00:04:08,783 --> 00:04:14,700
+A person approves every change, and every
+step is on the record.
