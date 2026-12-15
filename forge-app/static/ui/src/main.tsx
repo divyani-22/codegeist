@@ -47,7 +47,7 @@ function App() {
       {bridge.context.mode === 'preview' && (
         <div className="ma-preview-bar">
           <span>{previewBarText(IS_REPLAY, import.meta.env.VITE_AGENT_URL as string | undefined)}</span>
-          <span>View: <a href={link({ view: 'panel' })}>issue panel</a> · <a href={link({ view: 'project' })}>project page</a> · <a href={link({ view: 'gadget' })}>dashboard gadget</a></span>
+          <span>View: <a href={link({ view: 'panel' })}>issue panel</a> · <a href={link({ view: 'project', seeded: '1' })}>project page</a> · <a href={link({ view: 'gadget', seeded: '1' })}>dashboard gadget</a></span>
           <span>Theme: <a href={link({ theme: 'light' })}>light</a> · <a href={link({ theme: 'dark' })}>dark</a></span>
         </div>
       )}
