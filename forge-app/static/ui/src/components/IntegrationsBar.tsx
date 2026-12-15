@@ -3,6 +3,7 @@ import type { IntegrationStatus } from '../../../../src/types/diagnostics';
 import type { Bridge } from '../api/forgeBridge';
 import { StatusLozenge } from './StatusLozenge';
 import { ExternalLink } from './ExternalLink';
+import { IS_REPLAY } from '../api/replay';
 
 const MCP_URL = 'https://mcp.atlassian.com/forge/<app-uuid>';
 const CLAUDE_CMD = 'claude mcp add --transport http modelaudit https://mcp.atlassian.com/forge/<app-uuid>';
@@ -26,7 +27,7 @@ export function IntegrationsBar({ bridge }: { bridge: Bridge }) {
     return () => { live = false; };
   }, [bridge]);
 
-  const probe = (ok: boolean | undefined) => (s ? (ok ? <StatusLozenge tone="success">Reachable</StatusLozenge> : <StatusLozenge tone="warning">Not reachable</StatusLozenge>) : <StatusLozenge tone="neutral">{failed ? 'Unknown' : 'Checking'}</StatusLozenge>);
+  const probe = (ok: boolean | undefined) => (IS_REPLAY ? <StatusLozenge tone="neutral">Not connected in replay</StatusLozenge> : s ? (ok ? <StatusLozenge tone="success">Reachable</StatusLozenge> : <StatusLozenge tone="warning">Not reachable</StatusLozenge>) : <StatusLozenge tone="neutral">{failed ? 'Unknown' : 'Checking'}</StatusLozenge>);
   return (
     <section className="ma-card" aria-label="Platform integrations status">
       <div className="ma-card__head"><h2>Platform integrations</h2><span className="ma-caption">Live checks run when this page loads</span></div>
@@ -61,7 +62,7 @@ export function IntegrationsBar({ bridge }: { bridge: Bridge }) {
         </div>
       </div>
       <div className="ma-card__body ma-caption" style={{ borderTop: '1px solid var(--ds-border)' }}>
-        Replace <span className="ma-mono">&lt;app-uuid&gt;</span> with this app's id. The endpoint pattern is not verified here; confirm it in <ExternalLink href="https://developer.atlassian.com/platform/forge/">the Forge docs</ExternalLink>.
+        {IS_REPLAY ? "In the installed app this card shows the live status and this app's own MCP endpoint." : <>Replace <span className="ma-mono">&lt;app-uuid&gt;</span> with this app's id.</>} The endpoint pattern is not verified here; confirm it in <ExternalLink href="https://developer.atlassian.com/platform/forge/">the Forge docs</ExternalLink>.
       </div>
     </section>
   );

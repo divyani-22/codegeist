@@ -398,3 +398,17 @@ code, .ma-mono { font-family: var(--ds-font-family-code); font-size: 0.75rem; }
 .ma-receipt dt { font: var(--ds-font-body-small); color: var(--ds-text-subtlest); }
 .ma-receipt dd { margin: var(--ds-space-025) 0 0; overflow-wrap: anywhere; }
 .ma-confidence { grid-column: 1 / -1; font: var(--ds-font-body-small); }
+
+/* ---- Public replay landing ---------------------------------------------------------------------------- */
+.ma-landing { display: grid; gap: var(--ds-space-300); max-width: 960px; margin: 0 auto; }
+.ma-hero { display: grid; gap: var(--ds-space-100); padding-top: var(--ds-space-200); }
+.ma-hero h1 { font-size: 2rem; line-height: 1.2; margin: 0; }
+.ma-hero__lead { font-size: 1.125rem; margin: 0; color: var(--ds-text); font-weight: 600; }
+.ma-hero p { margin: 0; max-width: 68ch; }
+.ma-landing__h { font: var(--ds-font-heading-small); margin: 0 0 var(--ds-space-100); }
+.ma-landing__steps { margin: 0; padding: 0 0 0 var(--ds-space-300); display: grid; gap: var(--ds-space-075); }
+.ma-scenarios { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: var(--ds-space-150); }
+.ma-scenario { display: grid; gap: var(--ds-space-075); align-content: start; padding: var(--ds-space-200); background: var(--ds-surface-raised); border: var(--ds-border-width) solid var(--ds-border); border-radius: var(--ds-radius-large); box-shadow: var(--ds-shadow-raised); color: var(--ds-text); text-decoration: none; }
+.ma-scenario:hover, .ma-scenario:focus-visible { border-color: var(--ds-border-focused); box-shadow: var(--ds-shadow-overlay); }
+.ma-scenario .ma-lozenge { justify-self: start; }
+.ma-scenario__go { margin-top: var(--ds-space-050); color: var(--ds-link); font-weight: 600; }

@@ -58,3 +58,4 @@ Tiers: **tested** (an automated test in this repo covers it), **seen-in-preview*
 | The Open incident resolver creates (or reuses) a real Jira issue from a person's click, with no new scopes | needs-deployed-site | `forge-app/src/index.ts` |
 | Earlier incidents state the date gap to the next incident on the model, with only dates and keys and no verdict on the decision | tested | `agent-backend/tests/test_precedent.py` |
 | The date gap appears on the Earlier incidents card of a real Jira site | needs-deployed-site | `agent-backend/app/a2a/precedent.py` |
+| The public replay opens on a landing page with a guided path and three sample incidents, shows neutral "Not connected in replay" status instead of warnings, and has no axe violations or horizontal overflow at 1280 and 390 px | seen-in-preview | `forge-app/static/ui/src/views/ReplayLanding.tsx` |

@@ -8,6 +8,7 @@ import { IssuePanelView } from './views/IssuePanelView';
 import { ProjectControlRoom } from './views/ProjectControlRoom';
 import { DashboardGadgetView } from './views/DashboardGadgetView';
 import { ConfluenceAbout } from './views/ConfluenceAbout';
+import { ReplayLanding } from './views/ReplayLanding';
 
 class ErrorBoundary extends Component<{ children: ReactNode }, { error?: Error }> {
   state: { error?: Error } = {};
@@ -50,7 +51,8 @@ function App() {
           <span>Theme: <a href={link({ theme: 'light' })}>light</a> · <a href={link({ theme: 'dark' })}>dark</a></span>
         </div>
       )}
-      {bridge.context.kind === 'dashboardGadget' ? <DashboardGadgetView bridge={bridge} />
+      {IS_REPLAY && !new URLSearchParams(window.location.search).has('view') && !new URLSearchParams(window.location.search).has('issue') ? <ReplayLanding />
+        : bridge.context.kind === 'dashboardGadget' ? <DashboardGadgetView bridge={bridge} />
         : bridge.context.kind === 'projectPage' ? <ProjectControlRoom bridge={bridge} />
         : bridge.context.kind === 'confluenceAbout' ? <ConfluenceAbout />
         : <IssuePanelView bridge={bridge} />}
