@@ -10,9 +10,9 @@ export function LifecycleStepper({ state, chosen }: { state: AgentState; chosen?
       : state === 'completed' ? ['done', 'done', 'done']
       : state === 'failed' ? ['failed', 'todo', 'todo']
       : state === 'canceled' ? ['done', 'failed', 'todo']
-      : ['todo', 'todo', 'todo'];
+      : ['current', 'todo', 'todo'];
   const steps = [
-    { title: 'Analyse', hint: state === 'working' || state === 'submitted' ? 'Running drift and cohort tests' : 'Model Card, drift, cohorts', tone: 'working' },
+    { title: 'Analyse', hint: state === 'working' || state === 'submitted' ? 'Running drift and cohort tests' : state === 'none' ? 'Start here: Run diagnostics' : 'Model Card, drift, cohorts', tone: 'working' },
     { title: 'Your decision', hint: state === 'input-required' ? 'Waiting for you' : chosen ? `Approved: ${chosen}` : 'Choose A, B or C', tone: 'warning' },
     { title: 'Applied', hint: 'Jira and Confluence updated', tone: '' },
   ];

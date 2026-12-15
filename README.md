@@ -15,6 +15,10 @@
 
 *Built for Atlassian Codegeist 2026 &middot; category: Apps for Software Teams*
 
+<img src="docs/media/modelaudit-replay.gif" alt="ModelAudit issue panel: run diagnostics, findings, human approval, remediation recorded, audit ledger verified" width="640">
+
+<sub>The real ModelAudit UI in its public replay build (recorded sample data, no Jira, no live agent): run diagnostics, read the findings, approve an option, then verify the audit ledger.</sub>
+
 </div>
 
 ---

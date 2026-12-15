@@ -1,11 +1,11 @@
 name: Public replay (GitHub Pages)
 # Builds the real UI in replay mode (bundled recorded samples, no agent, no Jira) and publishes it as a static site.
 # One-time setup by a repo admin: Settings -> Pages -> Source: GitHub Actions.
-# Runs on every push to main that touches the UI or this file, and on demand (Actions tab -> Run workflow).
+# Runs on every push to main (or the default feature branch) that touches the UI or this file, and on demand (Actions tab -> Run workflow).
 on:
   workflow_dispatch:
   push:
-    branches: [main, master]
+    branches: [main, master, claude/great-darwin-op0s7b]
     paths: ["forge-app/static/ui/**", "forge-app/src/types/**", "datasets/real/**", ".github/workflows/replay.yml"]
 permissions:
   contents: read

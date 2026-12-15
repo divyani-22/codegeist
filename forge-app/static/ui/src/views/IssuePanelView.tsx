@@ -110,7 +110,7 @@ export function IssuePanelView({ bridge }: { bridge: Bridge }) {
         )}
       </header>
 
-      {st && state !== 'none' && <LifecycleStepper state={state} chosen={chosenLabel} />}
+      {(st || !err) && !firstLoad && <LifecycleStepper state={state} chosen={chosenLabel} />}
 
       {err && (
         <div className="ma-banner ma-banner--critical" role="alert">
@@ -176,6 +176,7 @@ export function IssuePanelView({ bridge }: { bridge: Bridge }) {
               <li key={i}><StatusLozenge tone={a.ok ? 'success' : a.skipped ? 'neutral' : 'critical'}>{a.ok ? 'Done' : a.skipped ? 'Not applied' : 'Failed'}</StatusLozenge> {a.action}{a.detail ? <span className="ma-caption"> · {a.detail}</span> : null}</li>
             ))}
           </ul>
+          <p className="ma-caption" style={{ marginTop: 'var(--ds-space-100)' }}>Next: open <strong>SLA &amp; audit log</strong> below and press <strong>Verify Integrity</strong> to check the audit chain.</p>
         </div>
       )}
 
