@@ -4,12 +4,14 @@ import { publish } from '@forge/realtime';
 import { notifyStateChange } from './realtime/notify';
 import { parseVerifyFixRequest } from './services/verifyFixRequest';
 import { backend, BackendError, type ModelCardPayload } from './services/backendClient';
-import { getIssue, findOpenIssuesForModel, listProjectIssueKeys } from './services/jiraService';
+import { addRemoteLink, adfDoc, createIssue, getIssue, findOpenIssuesForModel, listProjectIssueKeys, pickIssueTypeId } from './services/jiraService';
+import { incidentDraft, summaryWithAttention, withAttention } from './services/attention';
 import { matchCard, searchModelCards, type ModelCardPage } from './services/confluenceService';
 import { ledgerDrill, ledgerView, recordFromState } from './services/auditLedgerService';
 import { getOrganizationalBlastRadius, twgConnectivity } from './services/teamworkGraphService';
 import { getSeedRecord, seedDemoWorkspace } from './services/seederService';
 import type {
+  OpenIncidentResult,
   CsvRequest, DiagnosticReport, IssueState, MonitoredModel, ProjectOverview, RemediationId, SeedResult, SelfTestResult, FixComparison,
 } from './types/diagnostics';
 
@@ -136,16 +138,43 @@ resolver.define('project.overview', async (req): Promise<ProjectOverview> => {
     }),
   );
   const scored = models.filter((m) => m.healthScore !== null);
+  const att = withAttention(models);
   return {
-    models,
-    summary: {
+    models: att.models,
+    summary: summaryWithAttention({
       monitored: models.length,
       activeBreaches: models.reduce((n, m) => n + (m.slaBreaches ?? 0), 0),
       openDriftTickets: models.reduce((n, m) => n + m.openIssues.length, 0),
       meanHealth: scored.length ? Math.round(scored.reduce((n, m) => n + (m.healthScore ?? 0), 0) / scored.length) : null,
-    },
+    }, att.unwatchedBreaches),
     seeded: !!(await getSeedRecord(key)) || models.length > 0,
   };
+});
+
+/**
+ * A person opens an incident for a model that breaches its SLA while no open issue mentions it. The facts are checked
+ * again here (never trusted from the browser), an existing open issue is reused, and nothing is analysed or approved.
+ */
+resolver.define('project.openIncident', async (req): Promise<OpenIncidentResult> => {
+  const { projectKey, siteUrl } = ctx(req);
+  const key = need(projectKey, 'Project');
+  const pageId = String((req.payload as { pageId?: string }).pageId ?? '');
+  const card = (await searchModelCards()).find((c) => c.pageId === pageId);
+  if (!card) throw new Error('That Model Card was not found');
+  const base = siteUrl.replace(/\/$/, '');
+  const existing = await findOpenIssuesForModel(key, card.modelName);
+  if (existing.length) return { key: existing[0].key, url: `${base}/browse/${existing[0].key}`, created: false };
+  const scenarioId = SCENARIO_BY_NAME[card.modelName.toLowerCase()] ?? null;
+  const report = scenarioId ? await cachedScenarioReport(scenarioId).catch(() => null) : null;
+  if (!report || report.sla_breaches <= 0) throw new Error('This model is not breaching its SLA, so no incident was opened');
+  const draft = incidentDraft({
+    modelName: card.modelName, modelVersion: card.modelVersion, slaBreaches: report.sla_breaches,
+    healthScore: report.health.score, lastCheck: report.generated_at,
+  });
+  const issue = await createIssue(key, await pickIssueTypeId(key), draft.summary,
+    adfDoc(...draft.lines, [{ text: 'Model Card: ' }, { text: card.title, href: card.url }]), draft.labels);
+  await addRemoteLink(issue.key, card.url, card.title).catch(() => undefined);
+  return { key: issue.key, url: `${base}/browse/${issue.key}`, created: true };
 });
 
 resolver.define('project.seed', async (req): Promise<SeedResult> => {
@@ -220,13 +249,14 @@ resolver.define('fleet.overview', async (req): Promise<ProjectOverview> => {
     }),
   );
   const scored = models.filter((m) => m.healthScore !== null);
+  const att = withAttention(models);
   return {
-    models, seeded: models.length > 0,
-    summary: {
+    models: att.models, seeded: models.length > 0,
+    summary: summaryWithAttention({
       monitored: models.length, activeBreaches: models.reduce((n, m) => n + (m.slaBreaches ?? 0), 0),
       openDriftTickets: models.reduce((n, m) => n + m.openIssues.length, 0),
       meanHealth: scored.length ? Math.round(scored.reduce((n, m) => n + (m.healthScore ?? 0), 0) / scored.length) : null,
-    },
+    }, att.unwatchedBreaches),
   };
 });
 

@@ -18,7 +18,7 @@ export function PrecedentCard({ precedent }: { precedent: Precedent | null | und
           <div key={i.key} className="ma-row" style={{ gap: 8, flexWrap: 'nowrap', alignItems: 'flex-start' }}>
             <div className="ma-grow" style={{ minWidth: 0 }}>
               {i.url ? <ExternalLink href={i.url}><strong>{i.key}</strong></ExternalLink> : <strong>{i.key}</strong>} <span className="ma-muted">{i.summary}</span>
-              <div className="ma-caption">{i.created ?? ''}</div>
+              <div className="ma-caption">{i.created ?? ''}{i.decision && i.next ? ` · Next incident on this model: ${i.next.isThis ? 'this one' : i.next.key}, ${i.next.days} day${i.next.days === 1 ? '' : 's'} later` : ''}</div>
             </div>
             <div className="ma-row" style={{ gap: 4, flexShrink: 0 }}>
               {i.decision && <StatusLozenge tone="info">{DECISION[i.decision]}</StatusLozenge>}

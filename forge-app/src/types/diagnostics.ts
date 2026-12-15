@@ -223,6 +223,15 @@ export interface MonitoredModel {
   lastCheck: string | null;
   slaBreaches: number | null;
   openIssues: { key: string; summary: string; url: string }[];
+  /** Breaching its SLA while no open issue mentions it (derived; see services/attention.ts). */
+  unwatched?: boolean;
+}
+
+export interface OpenIncidentResult {
+  key: string;
+  url: string;
+  /** false when an open issue for this model already existed and was reused. */
+  created: boolean;
 }
 
 export interface SeedResult {
@@ -242,7 +251,7 @@ export interface ScenarioInfo {
 
 export interface ProjectOverview {
   models: MonitoredModel[];
-  summary: { monitored: number; activeBreaches: number; openDriftTickets: number; meanHealth: number | null };
+  summary: { monitored: number; activeBreaches: number; openDriftTickets: number; meanHealth: number | null; unwatchedBreaches?: number };
   seeded: boolean;
 }
 
@@ -308,7 +317,9 @@ export interface IntegrationStatus {
 export interface Precedent {
   model: string;
   headline: string | null;
-  incidents: { key: string; summary: string; status: string; done: boolean; decision: RemediationId | null; created: string | null; url?: string }[];
+  incidents: { key: string; summary: string; status: string; done: boolean; decision: RemediationId | null; created: string | null; url?: string;
+    /** Date gap to the next incident on this model; only dates and keys, never a verdict on the decision. */
+    next?: { key: string; days: number; isThis: boolean } | null }[];
   pages: { title: string; url: string }[];
   byDecision: Partial<Record<RemediationId, string[]>>;
   errors?: string[];

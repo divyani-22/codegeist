@@ -31,7 +31,7 @@ Assign a model-degradation Jira ticket to ModelAudit and it reads the Confluence
 
 **What it does.** ModelAudit is an assignable Rovo agent for ML incidents.
 1. **Assign a Jira ticket to `@ModelAudit`.** It reads the linked Confluence Model Card for the SLA thresholds, then runs real statistics: PSI, KS, Wasserstein, Chi-squared and Jensen-Shannon drift tests, null-rate deltas, and a one- and two-way cohort slice miner with significance tests. A transparent five-pillar health score shows every deduction.
-2. **It recalls your team's history.** An "Earlier incidents & decisions" card lists other Jira issues and Confluence pages about the same model, with the decision label ModelAudit applied then and the issue's current status. It reports recorded facts only and never claims a past decision "worked".
+2. **It recalls your team's history.** An "Earlier incidents & decisions" card lists other Jira issues and Confluence pages about the same model, with the decision label ModelAudit applied then and the issue's current status. It reports recorded facts only (including the number of days until the next incident on that model) and never claims a past decision "worked".
 3. **It pauses for a human.** The task moves `working → input-required` and offers three options: rollback, schema patch and retrain, or accept and monitor. A person approves in the conversation, in Rovo chat, or with one click in the issue panel.
 4. **Only then does it act.** It creates the Jira subtasks and labels, attaches the diagnostic report, and appends an audit row to the Model Card's changelog table.
 
@@ -41,6 +41,7 @@ Around the agent:
 - **Tamper-evident audit ledger:** every diagnostic, breach, approval request, approval and remediation is chained with SHA-256, and a **Verify Integrity** button recomputes the chain.
 - **Teamwork Graph "Blast Radius & Owners"** card: owning teams and recommended reviewers, labelled as Teamwork Graph data only when the graph actually returned it.
 - **Dashboard gadget** ("ModelAudit Fleet Health"), a **project Control Room** with a one-click demo seeder, and a **CSV upload** that runs the same engine on your own data.
+- **Unwatched-breach flag:** the project Control Room highlights a model that breaches its Model Card SLA while no open Jira issue mentions it, with an **Open incident** button. A person presses it; nothing is opened automatically. (verify on a live site)
 
 What makes it trustworthy rather than a chatbot:
 - **Uncertainty, not just a number.** The precision drop gets a bootstrap 95% interval and a verdict (confirmed, not confirmed, insufficient data), and incidents are labelled data shift, performance regression, both, or neither.

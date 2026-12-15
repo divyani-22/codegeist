@@ -152,6 +152,11 @@ class AtlassianClient:
                 "type": {"name": "Relates"}, "inwardIssue": {"key": parent_key}, "outwardIssue": {"key": created["key"]}})
         return created
 
+    def issue_created(self, key: str) -> Optional[str]:
+        """The issue's creation timestamp (ISO text), used only to state a date gap between incidents."""
+        d = self._req("GET", f"{self.c.jira}/rest/api/3/issue/{self.check_key(key)}", params={"fields": "created"})
+        return ((d or {}).get("fields") or {}).get("created")
+
     def search_related_issues(self, model_name: str, exclude_key: Optional[str] = None) -> list[dict]:
         safe = re.sub(r"[^A-Za-z0-9 ._-]", " ", model_name).strip()
         if not safe:

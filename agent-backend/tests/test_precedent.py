@@ -38,3 +38,39 @@ def test_diagnosis_attaches_precedent_to_state_and_prompt(env):
     assert any("Searched Jira and Confluence" in a["event"] for a in state.audit)
     text = t["status"]["message"]["parts"][0]["text"]
     assert "Context from your Jira history" in text
+
+
+def dated(key, created, labels=(), status="Done", done=True):
+    i = issue(key, status, done, labels)
+    i["fields"]["created"] = created + "T10:00:00.000+0000"
+    return i
+
+
+def test_states_the_date_gap_to_the_next_incident_without_judging_the_decision():
+    out = summarise_precedent("FraudShield", [dated("ML-9", "2026-04-11"), dated("ML-0", "2026-03-02", ["ml-rollback-approved"])],
+                              [], "ML-30", this_created="2026-12-10T08:00:00.000+0000")
+    rb = next(i for i in out["incidents"] if i["key"] == "ML-0")
+    assert rb["next"] == {"key": "ML-9", "days": 40, "isThis": False}
+    assert "ML-9, was opened 40 days later" in out["headline"]
+    text = out["headline"].lower()
+    assert not any(w in text for w in ("worked", "fixed", "resolved the", "failed", "successful"))
+
+
+def test_when_this_incident_is_the_next_one_it_says_so():
+    out = summarise_precedent("FraudShield", [dated("ML-0", "2026-03-02", ["ml-rollback-approved"])], [], "ML-30",
+                              this_created="2026-03-03T08:00:00.000+0000")
+    assert out["incidents"][0]["next"] == {"key": "this incident", "days": 1, "isThis": True}
+    assert "this incident, was opened 1 day later" in out["headline"]
+
+
+def test_no_dates_no_gap_and_no_crash():
+    out = summarise_precedent("FraudShield", [issue("ML-0", labels=["ml-rollback-approved"])], [], "ML-30")
+    assert out["incidents"][0]["next"] is None and "later" not in out["headline"]
+
+
+def test_missing_issue_created_helper_does_not_block_lookup():
+    class NoDate:
+        def search_related_issues(self, *a): return [dated("ML-0", "2026-03-02", ["ml-rollback-approved"])]
+        def search_related_pages(self, *a): return []
+    out = fetch_precedent(NoDate(), "FraudShield", "ML-30")
+    assert out["incidents"][0]["next"] is None and "errors" not in out

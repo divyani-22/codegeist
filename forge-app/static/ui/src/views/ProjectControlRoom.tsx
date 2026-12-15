@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
-import type { CsvRequest, DiagnosticReport, FixComparison, MonitoredModel, ProjectOverview, SeedResult } from '../../../../src/types/diagnostics';
+import type { CsvRequest, DiagnosticReport, FixComparison, MonitoredModel, OpenIncidentResult, ProjectOverview, SeedResult } from '../../../../src/types/diagnostics';
 import type { Bridge } from '../api/forgeBridge';
 import { FixResult } from '../components/FixResult';
 import { IntegrationsBar } from '../components/IntegrationsBar';
@@ -195,6 +195,8 @@ export function ProjectControlRoom({ bridge }: { bridge: Bridge }) {
   const [seedOpen, setSeedOpen] = useState(false);
   const [seeding, setSeeding] = useState(false);
   const [seed, setSeed] = useState<SeedResult | null>(null);
+  const [opening, setOpening] = useState<string | null>(null);
+  const [opened, setOpened] = useState<{ model: string; res: OpenIncidentResult } | null>(null);
 
   useEffect(() => setPreviewMode(bridge.context.mode === 'preview'), [bridge]);
 
@@ -219,6 +221,17 @@ export function ProjectControlRoom({ bridge }: { bridge: Bridge }) {
       setErr(e instanceof Error ? e.message : 'Seeding failed');
     }
     setSeeding(false);
+  };
+  const openIncident = async (m: MonitoredModel) => {
+    setOpening(m.pageId);
+    try {
+      const res = await bridge.call<OpenIncidentResult>('project.openIncident', { pageId: m.pageId });
+      setOpened({ model: m.modelName, res });
+      await load();
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : 'Could not open the incident');
+    }
+    setOpening(null);
   };
   const closeCsv = useCallback(() => setCsvOpen(false), []);
   const closeInspect = useCallback(() => setInspect(null), []);
@@ -264,6 +277,21 @@ export function ProjectControlRoom({ bridge }: { bridge: Bridge }) {
 
       {(empty || (ov && !ov.seeded && ov.models.length < 2)) && <FirstRun seeded={!!ov?.seeded || !!seed} onSeed={() => setSeedOpen(true)} />}
 
+      {opened && (
+        <section className="ma-banner ma-banner--success" role="status" aria-label="Incident opened">
+          <div className="ma-row"><IconCheck /><strong>{opened.res.created ? `Incident opened for ${opened.model}` : `An open issue already covers ${opened.model}`}</strong>
+            <button className="ma-btn ma-btn--subtle ma-btn--sm" style={{ marginLeft: 'auto' }} onClick={() => setOpened(null)}>Dismiss</button></div>
+          <p className="ma-muted"><ExternalLink href={opened.res.url}><strong>{opened.res.key}</strong></ExternalLink>. Assign it to <strong>ModelAudit</strong> to find the failing cohort. Nothing else was changed.</p>
+        </section>
+      )}
+
+      {s && (s.unwatchedBreaches ?? 0) > 0 && (
+        <div className="ma-banner ma-banner--warning" role="status">
+          <div className="ma-row"><IconAlert /><strong>{s.unwatchedBreaches} model{s.unwatchedBreaches === 1 ? '' : 's'} breaching the Model Card SLA with no open incident</strong></div>
+          <p className="ma-muted">Nobody is looking at {s.unwatchedBreaches === 1 ? 'it' : 'them'} in Jira yet. Use <strong>Open incident</strong> in the table; a person decides, nothing is opened automatically.</p>
+        </div>
+      )}
+
       {!empty && <dl className="ma-fleet" aria-label="Fleet summary">
         <div><dt>Monitored models</dt><dd>{s ? s.monitored : <span className="ma-skel" style={{ width: 32, height: 24, display: 'inline-block' }} />}</dd></div>
         <div><dt>Active SLA breaches</dt><dd className={s && s.activeBreaches > 0 ? 'is-bad' : ''}>{s ? s.activeBreaches : '—'}</dd></div>
@@ -302,7 +330,12 @@ export function ProjectControlRoom({ bridge }: { bridge: Bridge }) {
                     <span className="num" style={{ fontWeight: 600 }}>{m.healthScore}</span></span>)}</td>
                 <td><StatusLozenge tone={severityTone(m.severity)}>{severityLabel(m.severity)}</StatusLozenge></td>
                 <td className="num ma-muted" style={{ whiteSpace: 'nowrap' }}>{utcStamp(m.lastCheck)}</td>
-                <td style={{ minWidth: 180 }}>{m.openIssues.length === 0 ? <span className="ma-muted">None</span> : m.openIssues.map((i) => (
+                <td style={{ minWidth: 180 }}>{m.openIssues.length === 0 ? (m.unwatched ? (
+                  <div className="ma-stack" style={{ gap: 'var(--ds-space-050)' }}>
+                    <StatusLozenge tone="warning">No open incident</StatusLozenge>
+                    <button className="ma-btn ma-btn--sm" onClick={() => void openIncident(m)} disabled={opening !== null} aria-label={`Open incident for ${m.modelName}`}>
+                      {opening === m.pageId && <span className="ma-spinner" />}Open incident</button>
+                  </div>) : <span className="ma-muted">None</span>) : m.openIssues.map((i) => (
                   <div key={i.key} className="ma-truncate" style={{ maxWidth: 320 }}><ExternalLink href={i.url}>{i.key}</ExternalLink> <span className="ma-caption">{i.summary}</span></div>))}</td>
                 <td style={{ textAlign: 'right' }}><button className="ma-btn ma-btn--sm" onClick={() => setInspect(m)} aria-label={`Inspect ${m.modelName}`}>Inspect</button></td>
               </tr>))}</tbody>

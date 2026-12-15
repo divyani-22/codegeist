@@ -6,6 +6,7 @@ import type {
 
 import selftestFixture from './fixtures/selftest.json';
 import { IS_REPLAY, shouldCallAgent } from './replay';
+import { withAttention } from '../../../../src/services/attention';
 
 const AGENT = (import.meta.env.VITE_AGENT_URL as string | undefined) ?? 'http://localhost:8000';
 const reports = fixtures as unknown as Record<string, DiagnosticReport>;
@@ -46,6 +47,7 @@ const TICKETS: Record<string, { summary: string; scenario: string }> = {
 interface Sim { state: IssueState['state']; report: DiagnosticReport | null; audit: AuditEntry[]; decision: RemediationId | null; message: string }
 const sims: Record<string, Sim> = {};
 let seeded = new URLSearchParams(location.search).get('seeded') === '1';
+const incidentsOpened = new Set<string>();
 const ts = () => new Date().toISOString().replace(/\.\d+Z$/, 'Z');
 
 function snapshot(key: string): IssueState {
@@ -61,9 +63,9 @@ function snapshot(key: string): IssueState {
       : [],
     precedent: s?.report ? {
       model: s.report.model_name,
-      headline: `2 earlier incidents mention ${s.report.model_name}. Most recent recorded decision: rollback on ML-0 (Done).`,
+      headline: `2 earlier incidents mention ${s.report.model_name}. Most recent recorded decision: rollback on ML-0 (Done). The next incident on this model, this incident, was opened 284 days later.`,
       incidents: [
-        { key: 'ML-0', summary: `${s.report.model_name} ${s.report.sla.previous_stable_version} precision dip after feature store migration`, status: 'Done', done: true, decision: 'rollback', created: '2026-03-02' },
+        { key: 'ML-0', summary: `${s.report.model_name} ${s.report.sla.previous_stable_version} precision dip after feature store migration`, status: 'Done', done: true, decision: 'rollback', created: '2026-03-02', next: { key: 'this incident', days: 284, isThis: true } },
         { key: 'ML-9', summary: `${s.report.model_name} latency alert`, status: 'To Do', done: false, decision: null, created: '2026-02-11' },
       ],
       pages: [{ title: `Postmortem: ${s.report.model_name} March incident`, url: '#' }], byDecision: { rollback: ['ML-0'] },
@@ -132,14 +134,17 @@ export async function previewInvoke<T>(name: string, payload: Record<string, unk
             pageId: id, title: `Model Card: ${live.model_name} ${live.model_version}`, url: '#', modelName: live.model_name,
             modelVersion: live.model_version, sla: live.sla, scenarioId: id, healthScore: live.health.score, severity: live.severity,
             lastCheck: live.generated_at, slaBreaches: live.sla_breaches,
-            openIssues: [{ key: tk[0], summary: tk[1].summary, url: `?issue=${tk[0]}` }],
+            // Sample: ChurnGuard has no open ticket until the visitor opens one, to show the unwatched-breach flow.
+            openIssues: id === 'churnguard' && !incidentsOpened.has(id) ? [] : [{ key: id === 'churnguard' ? 'ML-20' : tk[0], summary: id === 'churnguard' ? '[ML-ALERT] ChurnGuard v1.8 breaches its Model Card SLA' : tk[1].summary, url: `?issue=${tk[0]}` }],
           });
         }
       }
       const scored = models.filter((m) => m.healthScore !== null);
+      const att = withAttention(models);
       return {
-        models, seeded,
+        models: att.models, seeded,
         summary: {
+          unwatchedBreaches: att.unwatchedBreaches,
           monitored: models.length, activeBreaches: models.reduce((n, m) => n + (m.slaBreaches ?? 0), 0),
           openDriftTickets: models.reduce((n, m) => n + m.openIssues.length, 0),
           meanHealth: scored.length ? Math.round(scored.reduce((n, m) => n + (m.healthScore ?? 0), 0) / scored.length) : null,
@@ -168,6 +173,10 @@ export async function previewInvoke<T>(name: string, payload: Record<string, unk
         agent: await agentStatus(), twg: { reachable: false, detail: 'preview mode: Teamwork Graph is not called' },
         ledger: { entries: Object.keys(sims).length * 4, issues: Object.keys(sims).length, allValid: true },
       } as IntegrationStatus as T;
+    case 'project.openIncident': {
+      incidentsOpened.add(String(payload.pageId ?? ''));
+      return { key: 'ML-20', url: '?issue=ML-20', created: true } as T;
+    }
     case 'fleet.overview':
       return (await previewInvoke<ProjectOverview>('project.overview', {})) as T;
     case 'project.seed': {

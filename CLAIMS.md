@@ -53,3 +53,8 @@ Tiers: **tested** (an automated test in this repo covers it), **seen-in-preview*
 | The assignable agent, MCP tools and panels work on a real Jira site | needs-deployed-site | `forge-app/manifest.yml` |
 | A hosted public replay of the UI (recorded sample data, no Jira, no agent) is published by GitHub Pages at https://divyani-22.github.io/codegeist/ ; loaded in a real browser on 2026-12-15, no failed requests, and Run diagnostics returns the FraudShield sample | seen-in-preview | `.github/workflows/replay.yml` |
 | A demo video and a Marketplace listing | planned | `SUBMISSION.md` |
+| A model that breaches its SLA while no open issue mentions it is flagged, and the draft incident states only measured facts | tested | `forge-app/test/attention.test.ts` |
+| The fleet view shows that flag and an Open incident button; pressing it in the replay updates the table, and the pages pass an axe scan in light and dark | seen-in-preview | `forge-app/static/ui/src/views/ProjectControlRoom.tsx` |
+| The Open incident resolver creates (or reuses) a real Jira issue from a person's click, with no new scopes | needs-deployed-site | `forge-app/src/index.ts` |
+| Earlier incidents state the date gap to the next incident on the model, with only dates and keys and no verdict on the decision | tested | `agent-backend/tests/test_precedent.py` |
+| The date gap appears on the Earlier incidents card of a real Jira site | needs-deployed-site | `agent-backend/app/a2a/precedent.py` |
