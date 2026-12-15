@@ -450,3 +450,58 @@ body { background-image: linear-gradient(180deg, var(--ds-background-accent-blue
 .ma-scenario:nth-child(1) { background: linear-gradient(180deg, var(--ds-background-accent-red-subtlest), var(--ds-surface-raised) 70%); }
 .ma-scenario:nth-child(2) { background: linear-gradient(180deg, var(--ds-background-accent-orange-subtlest), var(--ds-surface-raised) 70%); }
 .ma-scenario:nth-child(3) { background: linear-gradient(180deg, var(--ds-background-accent-green-subtlest), var(--ds-surface-raised) 70%); }
+
+/* ---- Whole-app colour pass: issue panel, empty states, cards, gadget ----------------------------------- */
+/* Rounder surfaces everywhere */
+.ma-card, .ma-banner, .ma-decision, .ma-verdict, .ma-details, .ma-sample { border-radius: var(--ds-radius-xlarge, 14px); }
+.ma-card__head { background: linear-gradient(90deg, var(--ds-background-accent-blue-subtlest), transparent 75%); }
+
+/* Verdict: severity stripe, coloured metric tiles */
+.ma-verdict { border-left-width: 5px; box-shadow: var(--ds-shadow-raised); }
+.ma-fact { border: var(--ds-border-width) solid transparent; color: var(--ds-text); }
+.ma-fact dt, .ma-fact dd small { color: var(--ds-text); }
+.ma-fact dd, .ma-fact--bad dd { color: var(--ds-text); }
+.ma-fact:nth-child(1) { background: var(--ds-background-accent-blue-subtler); }
+.ma-fact:nth-child(2) { background: var(--ds-background-accent-purple-subtler); }
+.ma-fact:nth-child(3) { background: var(--ds-background-accent-green-subtler); }
+.ma-fact.ma-fact--bad { background: var(--ds-background-accent-red-subtler); }
+
+/* Lifecycle strip: done is green, waiting for you is orange */
+.ma-step[data-state="done"]::after { background: var(--ds-icon-success); }
+.ma-step[data-state="current"]:not([data-tone])::after { background: var(--ds-icon-brand); }
+
+/* Decision card: orange header, friendly option cards */
+.ma-decision { box-shadow: var(--ds-shadow-raised); }
+.ma-decision__head { background: linear-gradient(90deg, var(--ds-background-accent-orange-subtler), var(--ds-background-warning)); }
+.ma-choice { border-radius: var(--ds-radius-large); }
+
+/* Empty and first-run states */
+.ma-empty__art { width: 56px; height: 56px; background: var(--ds-background-accent-blue-subtler); color: var(--ds-text); }
+.ma-empty__art .ma-icon { width: 26px; height: 26px; }
+.ma-checklist li { border: var(--ds-border-width) solid transparent; border-radius: var(--ds-radius-large); }
+.ma-checklist li:nth-child(1) { background: var(--ds-background-accent-blue-subtlest); }
+.ma-checklist li:nth-child(2) { background: var(--ds-background-accent-purple-subtlest); }
+.ma-checklist li:nth-child(3) { background: var(--ds-background-accent-green-subtlest); }
+.ma-checklist li:nth-child(1) .ma-checklist__n { background: var(--ds-background-accent-blue-subtler); color: var(--ds-text); }
+.ma-checklist li:nth-child(2) .ma-checklist__n { background: var(--ds-background-accent-purple-subtler); color: var(--ds-text); }
+.ma-checklist li:nth-child(3) .ma-checklist__n { background: var(--ds-background-accent-green-subtler); color: var(--ds-text); }
+.ma-checklist li[data-done="true"] .ma-checklist__n { background: var(--ds-background-accent-green-subtler); color: var(--ds-text); }
+.ma-checklist li, .ma-checklist li .ma-caption, .ma-checklist li p { color: var(--ds-text); }
+
+/* Platform integrations: one tint per integration */
+.ma-integration:nth-child(4n+1) { background: var(--ds-background-accent-blue-subtlest); }
+.ma-integration:nth-child(4n+2) { background: var(--ds-background-accent-purple-subtlest); }
+.ma-integration:nth-child(4n+3) { background: var(--ds-background-accent-orange-subtlest); }
+.ma-integration:nth-child(4n+4) { background: var(--ds-background-accent-green-subtlest); }
+.ma-integration, .ma-integration .ma-caption, .ma-integration .ma-muted { color: var(--ds-text); }
+
+/* Dashboard gadget: coloured stat tiles and a tinted header */
+.ma-gadget { background: linear-gradient(180deg, var(--ds-background-accent-blue-subtlest), var(--ds-surface-raised) 140px); }
+.ma-gadget__stats { gap: var(--ds-space-100); }
+.ma-gadget__stat { padding: var(--ds-space-100) var(--ds-space-150); border-radius: var(--ds-radius-large); color: var(--ds-text); }
+.ma-gadget__stat dt { color: var(--ds-text); }
+.ma-gadget__stat dd, .ma-gadget__stat dd.is-bad { color: var(--ds-text); }
+.ma-gadget__stat--red { background: var(--ds-background-accent-red-subtler); }
+.ma-gadget__stat--green { background: var(--ds-background-accent-green-subtler); }
+.ma-gadget__stat--purple { background: var(--ds-background-accent-purple-subtler); }
+.ma-gadget__item { border-top: 0; margin-top: var(--ds-space-075); padding: var(--ds-space-100) var(--ds-space-150); border-radius: var(--ds-radius-large); background: var(--ds-surface-raised); box-shadow: var(--ds-shadow-raised); }

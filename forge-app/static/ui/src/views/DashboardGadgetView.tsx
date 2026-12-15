@@ -42,8 +42,8 @@ export function DashboardGadgetView({ bridge }: { bridge: Bridge }) {
           <span className="ma-caption">Mean health</span>
         </div>
         <dl className="ma-gadget__stats ma-grow">
-          <div className="ma-gadget__stat"><dt>SLA breaches</dt><dd className={s && s.activeBreaches > 0 ? 'is-bad' : ''}>{s ? s.activeBreaches : '—'}</dd></div>
-          <div className="ma-gadget__stat"><dt>Open drift tickets</dt><dd>{s ? s.openDriftTickets : '—'}</dd></div>
+          <div className={`ma-gadget__stat ${s && s.activeBreaches > 0 ? 'ma-gadget__stat--red' : 'ma-gadget__stat--green'}`}><dt>SLA breaches</dt><dd className={s && s.activeBreaches > 0 ? 'is-bad' : ''}>{s ? s.activeBreaches : '—'}</dd></div>
+          <div className="ma-gadget__stat ma-gadget__stat--purple"><dt>Open drift tickets</dt><dd>{s ? s.openDriftTickets : '—'}</dd></div>
         </dl>
         <button className="ma-btn ma-btn--subtle ma-btn--icon" onClick={load} disabled={busy} aria-label="Refresh fleet health">
           {busy ? <span className="ma-spinner" /> : <IconRefresh />}
