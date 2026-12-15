@@ -5,8 +5,9 @@ import { FixResult } from '../components/FixResult';
 import { IntegrationsBar } from '../components/IntegrationsBar';
 import { SelfTestCard } from '../components/SelfTestCard';
 import { EvidenceTabs } from '../components/EvidenceTabs';
+import { ModelSpotlight, pickSpotlight } from '../components/ModelSpotlight';
 import { ExternalLink, setPreviewMode } from '../components/ExternalLink';
-import { IconAlert, IconCheck, IconFile, IconPlus, IconPulse, IconUpload } from '../components/Icons';
+import { IconAlert, IconCheck, IconFile, IconLink, IconPlus, IconPulse, IconUpload } from '../components/Icons';
 import { Drawer, Modal } from '../components/Overlay';
 import { StatusLozenge } from '../components/StatusLozenge';
 import { Verdict, VerdictSkeleton } from '../components/Verdict';
@@ -292,13 +293,22 @@ export function ProjectControlRoom({ bridge }: { bridge: Bridge }) {
         </div>
       )}
 
-      {!empty && <dl className="ma-fleet" aria-label="Fleet summary">
-        <div><dt>Monitored models</dt><dd>{s ? s.monitored : <span className="ma-skel" style={{ width: 32, height: 24, display: 'inline-block' }} />}</dd></div>
-        <div><dt>Active SLA breaches</dt><dd className={s && s.activeBreaches > 0 ? 'is-bad' : ''}>{s ? s.activeBreaches : '—'}</dd></div>
-        <div><dt>Open drift tickets</dt><dd>{s ? s.openDriftTickets : '—'}</dd></div>
-        <div><dt>Mean fleet health</dt><dd>{s?.meanHealth != null ? <>{s.meanHealth}<small>/100</small></> : '—'}</dd></div>
-      </dl>}
+      {!empty && <ul className="ma-kpis" aria-label="Fleet summary">
+        <li className="ma-kpi ma-kpi--blue"><span className="ma-kpi__icon" aria-hidden="true"><IconFile /></span>
+          <span className="ma-kpi__label">Monitored models</span><strong className="ma-kpi__value">{s ? s.monitored : <span className="ma-skel" style={{ width: 32, height: 28, display: 'inline-block' }} />}</strong>
+          <span className="ma-kpi__sub">Each has a Confluence Model Card</span></li>
+        <li className={`ma-kpi ${s && s.activeBreaches > 0 ? 'ma-kpi--red' : 'ma-kpi--green'}`}><span className="ma-kpi__icon" aria-hidden="true">{s && s.activeBreaches > 0 ? <IconAlert /> : <IconCheck />}</span>
+          <span className="ma-kpi__label">Active SLA breaches</span><strong className="ma-kpi__value">{s ? s.activeBreaches : '—'}</strong>
+          <span className="ma-kpi__sub">{s ? (s.activeBreaches > 0 ? 'Against Model Card limits' : 'Everything within limits') : ' '}</span></li>
+        <li className="ma-kpi ma-kpi--purple"><span className="ma-kpi__icon" aria-hidden="true"><IconLink /></span>
+          <span className="ma-kpi__label">Open drift tickets</span><strong className="ma-kpi__value">{s ? s.openDriftTickets : '—'}</strong>
+          <span className="ma-kpi__sub">Jira issues that mention a model</span></li>
+        <li className="ma-kpi ma-kpi--orange"><span className="ma-kpi__icon" aria-hidden="true"><IconPulse /></span>
+          <span className="ma-kpi__label">Mean fleet health</span><strong className="ma-kpi__value">{s?.meanHealth != null ? <>{s.meanHealth}<small>/100</small></> : '—'}</strong>
+          <span className="ma-kpi__sub">Average of the checked models</span></li>
+      </ul>}
 
+      <div className="ma-dash">
       <section className="ma-card" aria-labelledby="mm-h">
         <div className="ma-card__head"><h2 id="mm-h">Monitored models</h2><span className="ma-caption">Discovered from Confluence pages titled “Model Card: name version”</span></div>
         {!ov && !err && (
@@ -342,6 +352,11 @@ export function ProjectControlRoom({ bridge }: { bridge: Bridge }) {
           </table></div>
         )}
       </section>
+      {ov && (() => {
+        const sp = pickSpotlight(ov.models);
+        return sp ? <ModelSpotlight model={sp} opening={opening === sp.pageId} onInspect={() => setInspect(sp)} onOpenIncident={() => void openIncident(sp)} /> : null;
+      })()}
+      </div>
 
       <SelfTestCard bridge={bridge} />
 
