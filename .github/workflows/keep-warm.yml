@@ -1,0 +1,24 @@
+name: Keep the backend warm
+# The free Render plan sleeps after about 15 minutes without traffic, and the first request after that takes about a minute.
+# This calls the public health page on a schedule so judges rarely meet a cold start. It sends no data and needs no secrets.
+# GitHub can delay scheduled runs by several minutes, so pair it with an external monitor (for example UptimeRobot).
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Call /health (retry while the instance wakes up)
+        run: |
+          for i in 1 2 3 4 5 6; do
+            code=$(curl -s -o /dev/null -m 30 -w "%{http_code}" https://modelaudit-agent.onrender.com/health || true)
+            echo "attempt $i: HTTP $code"
+            [ "$code" = "200" ] && exit 0
+            sleep 10
+          done
+          echo "backend did not answer 200"; exit 1
