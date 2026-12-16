@@ -1,148 +1,205 @@
 1
-00:00:00,000 --> 00:00:05,373
-When a machine-learning model degrades,
-the evidence is scattered.
+00:00:00,000 --> 00:00:02,375
+A model's precision fell.
 
 2
-00:00:05,373 --> 00:00:14,897
-The bug is in Jira, the thresholds are in
-a Confluence Model Card, and the analysis
-is in a notebook nobody has open.
+00:00:02,375 --> 00:00:10,925
+The ticket says so, and nobody knows why,
+which customers are hit, or what to do
+about it.
 
 3
-00:00:14,897 --> 00:00:19,700
-ModelAudit pulls it together, and a person
-stays in charge.
+00:00:10,925 --> 00:00:24,700
+In the next four minutes, ModelAudit will
+find the cause, ask a person to decide,
+make the changes in Jira and Confluence,
+and prove what it did.
 
 4
-00:00:20,000 --> 00:00:24,832
-ModelAudit is an assignable Rovo agent.
+00:00:25,000 --> 00:00:30,451
+I assign the bug to ModelAudit, an agent
+that lives in Jira.
 
 5
-00:00:24,832 --> 00:00:34,868
-One click seeds a demo workspace: three
-Model Cards and three linked Jira issues.
+00:00:30,451 --> 00:00:40,535
+It reads the limits from the team's own
+Confluence Model Card, runs drift
+statistics, and stops with a verdict.
 
 6
-00:00:34,868 --> 00:00:39,700
-Running it twice creates no duplicates.
+00:00:40,535 --> 00:00:47,803
+Health sixty out of one hundred. Root
+cause: Android 14 with a missing zip code.
 
 7
-00:00:40,000 --> 00:00:44,683
-I assign this FraudShield bug to
-ModelAudit.
+00:00:47,803 --> 00:00:55,252
+That slice is fourteen percent of traffic
+and ninety percent of the excess errors.
 
 8
-00:00:44,683 --> 00:00:58,839
-It reads the SLA limits from the Model
-Card, runs drift statistics, and finds the
-failing cohort: Android 14 with a missing
-zip code.
-
-9
-00:00:58,839 --> 00:01:06,928
-That is fourteen percent of traffic and
-ninety percent of the excess errors.
-
-10
-00:01:06,928 --> 00:01:10,866
+00:00:55,252 --> 00:00:58,613
 There is no paid language model here.
 
+9
+00:00:58,613 --> 00:01:04,700
+It is deterministic, so the same data
+always gives the same answer.
+
+10
+00:01:05,000 --> 00:01:16,851
+Every claim has evidence. Which cohort
+fails and how concentrated the errors are.
+
 11
-00:01:10,866 --> 00:01:19,700
-It is deterministic numpy and scipy, so
-the same data always gives the same
-answer.
+00:01:16,851 --> 00:01:24,751
+The day the problem started. And which
+features moved.
 
 12
-00:01:20,000 --> 00:01:36,273
-It also searches Jira and Confluence for
-earlier incidents on this model and shows
-what the team decided before.
+00:01:24,751 --> 00:01:34,700
+An engineer can check each number instead
+of trusting a chat answer.
 
 13
-00:01:36,273 --> 00:01:44,700
-It reports facts only, and never claims an
-old fix worked.
+00:01:35,000 --> 00:01:37,992
+It is also honest about uncertainty.
 
 14
-00:01:45,000 --> 00:02:02,672
-The tabs show the failing cohort, the day
-the problem started, and which features
-moved.
+00:01:37,992 --> 00:01:47,053
+The precision drop has a ninety-five
+percent interval, and with too little data
+it refuses to give a verdict.
 
 15
-00:02:02,672 --> 00:02:09,700
-Every number comes from the engine.
+00:01:47,053 --> 00:01:49,879
+On a healthy model it stays quiet.
 
 16
-00:02:10,000 --> 00:02:26,454
-The precision drop comes with a ninety-
-five percent interval, and with too little
-data it says so instead of guessing.
+00:01:49,879 --> 00:01:54,700
+CreditRank passes every limit, so there is
+no false alarm.
 
 17
-00:02:26,454 --> 00:02:39,700
-The receipt fingerprints the inputs, so
-anyone can replay the analysis and get the
-same result.
+00:01:55,000 --> 00:01:56,642
+It also remembers.
 
 18
-00:02:40,000 --> 00:02:49,647
-Now it pauses and asks me. Rollback, patch
-and retrain, or accept and monitor.
+00:01:56,642 --> 00:02:10,505
+It searches Jira and Confluence for
+earlier incidents on this model, and shows
+what the team decided before and how many
+days passed until the next one.
 
 19
-00:02:49,647 --> 00:02:55,954
-Nothing changes until I approve. I choose
-Option B.
+00:02:10,505 --> 00:02:14,700
+Facts only. It never claims an old fix
+worked.
 
 20
-00:02:55,954 --> 00:03:08,817
-Two subtasks, a label and the report
-appear in Jira, and a new row is added to
-the Model Card changelog.
+00:02:15,000 --> 00:02:24,975
+Now it pauses and asks me. Roll back,
+patch and retrain, or accept and monitor.
 
 21
-00:03:08,817 --> 00:03:19,700
-If the Model Card limits had changed after
-the analysis, this approval would be
-refused.
+00:02:24,975 --> 00:02:30,026
+Nothing changes until a person approves.
 
 22
-00:03:20,000 --> 00:03:30,385
-Every step is chained with SHA-256. Verify
-Integrity recomputes the chain.
+00:02:30,026 --> 00:02:39,749
+If the Model Card limits changed after the
+analysis, the approval is refused.
 
 23
-00:03:30,385 --> 00:03:37,122
-In the tamper drill, one edited entry is
-caught.
+00:02:39,749 --> 00:02:42,022
+I choose Option B.
 
 24
-00:03:37,122 --> 00:03:44,700
+00:02:42,022 --> 00:02:55,154
+Two subtasks, a label and the report
+appear in Jira, and a new row is added to
+the Confluence changelog.
+
+25
+00:02:55,154 --> 00:02:59,700
+One decision, recorded with my name.
+
+26
+00:03:00,000 --> 00:03:04,316
+Every step goes into a SHA-256 hash chain.
+
+27
+00:03:04,316 --> 00:03:13,463
+Verify Integrity recomputes it, and the
+tamper drill shows one edited entry being
+caught.
+
+28
+00:03:13,463 --> 00:03:19,012
 It is tamper-evident, not tamper-proof,
 and we say so.
 
-25
-00:03:45,000 --> 00:03:55,409
-The project page and dashboard gadget show
-fleet health at a glance, and flag a model
-that breaches its limits with no open
-ticket.
+29
+00:03:19,012 --> 00:03:29,700
+The evidence receipt fingerprints the
+inputs, so anyone can replay the analysis
+and get the same result.
 
-26
-00:03:55,409 --> 00:03:59,700
-The agent runs on a backend we host
-outside Atlassian.
+30
+00:03:30,000 --> 00:03:42,580
+The same engine runs on your own data.
+Here it is on real public credit-card
+data.
 
-27
-00:04:00,000 --> 00:04:08,783
-ModelAudit is Forge, Jira, Confluence and
-Rovo, with a deterministic Python engine
-behind them.
+31
+00:03:42,580 --> 00:03:54,700
+It also runs as a CI gate before a
+release, reading the same Model Card
+limits.
 
-28
-00:04:08,783 --> 00:04:14,700
+32
+00:03:55,000 --> 00:03:59,695
+On the project page, one glance shows
+fleet health.
+
+33
+00:03:59,695 --> 00:04:10,189
+A model that breaches its limits with no
+open ticket is flagged, and a person
+decides whether to open an incident.
+
+34
+00:04:10,189 --> 00:04:14,700
+The same view is a gadget for any Jira
+dashboard.
+
+35
+00:04:15,000 --> 00:04:18,794
+We test the detector on faults we planted
+ourselves.
+
+36
+00:04:18,794 --> 00:04:27,769
+One hundred eighty of one hundred eighty
+flagged, one seventy-nine located, and one
+false alarm in thirty healthy controls.
+
+37
+00:04:27,769 --> 00:04:34,700
+These are synthetic faults, so this tests
+the detector, not real-world accuracy, and
+we say so.
+
+38
+00:04:35,000 --> 00:04:38,859
+ModelAudit. A Rovo agent, Jira and
+Confluence, and a deterministic engine.
+
+39
+00:04:38,859 --> 00:04:42,197
 A person approves every change, and every
 step is on the record.
+
+40
+00:04:42,197 --> 00:04:44,700
+There is a no-install replay in the
+description.
