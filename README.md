@@ -21,6 +21,8 @@
 
 **[▶ Try the no-install replay](https://divyani-22.github.io/codegeist/)** &middot; recorded sample data, not connected to Jira
 
+[For judges](JUDGES.md) &middot; [What each claim rests on](CLAIMS.md) &middot; [Submission text](docs/SUBMISSION.md) &middot; [Deploy to your site](#deploy-to-a-real-jira-site)
+
 </div>
 
 ---
@@ -53,6 +55,17 @@ flowchart LR
 | 3 | **`completed`** | After a human approves, creates the Jira subtasks, labels and diagnostic attachment, and appends an audit entry to the Model Card's changelog table |
 
 > **No paid LLM is used anywhere.** All analysis is deterministic Python (`numpy`, `pandas`, `scipy`), so every result is reproducible and explainable.
+
+## 🧠 What makes it more than a chatbot
+
+| | |
+|---|---|
+| 🎯 **Finds the failing cohort** | One- and two-way slice mining with significance tests, scored by error concentration, so the answer is "Android 14 with a missing zip code: 14% of traffic, 90% of the excess errors", not "something drifted". |
+| 🤝 **A human decides** | The agent stops at `input-required` with three options. Nothing is written to Jira or Confluence until a person approves, and a stale approval is refused. |
+| 📏 **Honest about uncertainty** | The precision drop carries a 95% bootstrap interval. With too little data it says so instead of giving a verdict, and a healthy model gets no false alarm. |
+| 🧠 **Remembers your team's history** | An "Earlier incidents &amp; decisions" card lists other issues and Confluence pages about the same model, the label applied then, and the days until the next incident. Recorded facts only; it never says a past fix worked. |
+| 🔗 **Verifiable** | A SHA-256 audit ledger with a tamper drill, and evidence receipts that let anyone replay an analysis and get the same result. |
+| 👀 **Flags unwatched breaches** | The project page highlights a model that breaches its Model Card limits while no open issue mentions it. A person presses **Open incident**; nothing opens automatically. |
 
 **Judges:** start with [`JUDGES.md`](JUDGES.md) (criteria map, five-minute path, measured results and honest limits).
 
@@ -133,6 +146,7 @@ pie showData title Health score weights (out of 100)
 | `jira:projectPage` | Fleet health, demo seeder, CSV upload check | Apps for Software Teams |
 | `jira:dashboardGadget` | Fleet health on any dashboard | Apps for Software Teams |
 | Forge KVS ledger | Tamper-evident SHA-256 hash chain of every event | Apps for Software Teams |
+| Jira and Confluence extras | Searchable issue property, workflow validator, Model Card byline, ship-gate web trigger, Automation action, Teamwork Graph connector, page-update trigger. All tested and accepted by Forge's offline validator; **unverified until deployed** (details below) | Apps for Software Teams |
 
 ## 🛡️ Why you can trust it
 
@@ -140,6 +154,8 @@ pie showData title Health score weights (out of 100)
 - 🔗 **Tamper-evident audit ledger.** Each event is chained with SHA-256 and a **Verify Integrity** button recomputes the whole chain. It is tamper-*evident*, not tamper-proof; see the limits below.
 - ⏱ **Stale-approval protection.** If the Model Card thresholds change after the analysis, the approval is refused and nothing is written.
 - 🧪 **Evidence receipts.** Reports carry SHA-256 fingerprints of the data and thresholds, so a replay must reproduce the result.
+- 📏 **Uncertainty is shown.** A 95% interval on the precision drop, and "not enough data" instead of a guess.
+- 🧠 **Facts, not verdicts, about the past.** Earlier incidents list keys, labels, statuses and dates only; they never claim a past decision worked.
 - 🎯 **Honest labels.** The Teamwork Graph label appears only when the graph actually returned data; otherwise the card says it is derived from Jira and the Model Card.
 
 > The synthetic benchmark and the demo scenarios are data we planted ourselves. They test the detector, not real-world accuracy. See [`JUDGES.md`](JUDGES.md) and [`CLAIMS.md`](CLAIMS.md) for exactly what is tested and what is not yet confirmed on a live site.
@@ -208,7 +224,10 @@ flowchart TB
 agent-backend/   FastAPI service: A2A 1.0, FIT verification, ML engine, Jira/Confluence client (pytest suite)
 forge-app/       Forge app: manifest.yml, resolvers, services, seeder (TypeScript)
   static/ui/     Custom UI (React 18 + Vite, Atlassian Design System tokens, no external assets)
-scripts/         dev.ps1 / dev.sh one-command local dev
+scripts/         dev.ps1 / dev.sh one-command local dev; setup and claim checks
+docs/            submission text, video script and captions, CI gate example, media
+datasets/        synthetic scenarios and the public ULB credit-card sample
+.github/         CI, security scan, the public replay (GitHub Pages), keep-warm
 render.yaml      Render blueprint for the agent;  agent-backend/railway.json for Railway
 ```
 
@@ -236,7 +255,7 @@ The order matters: the Forge app ID is needed by the backend, and the backend UR
    * **Render:** New + → Blueprint → this repo (`render.yaml`). Set `FORGE_APP_ID` and `PUBLIC_BASE_URL` (your `https://….onrender.com`).
    * **Railway:** New project → this repo → root directory `agent-backend` (uses the `Dockerfile`). Variables: `ENVIRONMENT=production`, `FORGE_APP_ID`, `PUBLIC_BASE_URL`.
    * Check `https://<your-url>/health` and `/.well-known/agent-card.json`.
-   * Use an always-on instance; a sleeping free instance makes Jira's first call time out. Task state is in memory by default (set `DATA_DIR` to a persistent disk to keep it across restarts).
+   * An always-on instance is best. On a free plan the service sleeps when idle, so the first call can take about a minute: the `Keep the backend warm` workflow in `.github/workflows/keep-warm.yml` pings `/health` every 10 minutes, and a free uptime monitor does the same. Task state is in memory by default (set `DATA_DIR` to a persistent disk to keep it across restarts; if you do, update `PRIVACY.md`).
 4. **Build the UI, point the app at the backend, deploy, install on Jira *and* Confluence:**
    ```powershell
    cd forge-app\static\ui; npm install; npm run build; cd ..\..
@@ -317,6 +336,9 @@ Replay an evidence receipt against CSV files: `cd agent-backend; python -m app.m
 
 `python -m app.ml.gate --ref reference.csv --prod candidate.csv --name MyModel --version v2` runs the same engine against Model Card limits and exits 0 (ship), 1 (block) or 2 (inputs could not be analysed, never a silent pass). It can write a JSON result, a Markdown summary for the GitHub Actions job page, and an evidence receipt that `python -m app.ml.verify` replays. See `docs/ci-gate.example.yml`. This runs offline from a clone; it is not packaged or published anywhere.
 
+<details>
+<summary><b>Jira and Confluence extras: how each works and what is still unverified</b> (searchable issue property, workflow validator, Automation action, Teamwork Graph connector, page-update trigger, live refresh, ship-gate web trigger)</summary>
+
 ### Searchable in Jira and visible in Confluence
 
 After each analysis the agent writes a small issue property, `modelaudit` (severity, health score, SLA breaches, incident kind, model, state, decision, a one-line cause), and the manifest indexes six of its fields so JQL can search them, for example `modelAuditSeverity = critical AND modelAuditHealth < 60` or `modelAuditState = "input-required"`. A Confluence byline on Model Card pages shows `ModelAudit: critical 41/100` from the latest analysis of that model; on other pages it stays a neutral "ModelAudit". The property is a summary written best-effort (a failed write is logged in the audit trail and never fails the task); it holds no data rows or personal data. Status: the property builder, the manifest-to-builder match, the byline logic and the endpoint are tested, and Forge's own manifest validator accepts the manifest (`cd forge-app && npm run validate:manifest`, offline). **Unverified until deployed:** that Jira indexes the aliases, and how the byline renders on a real site.
@@ -344,6 +366,8 @@ The issue panel subscribes to a Forge realtime channel (`modelaudit-issue-state`
 ### Ship gate as a Forge web trigger
 
 The Forge app also declares a web trigger (`modelaudit-ship-gate`): `GET <trigger-url>?issue=MI-3` answers `200` (latest diagnosis healthy and audit ledger intact), `409` (blocked, with the reason), `400` (bad issue key) or `502` (could not decide; it fails closed). Create the URL after deploying with `forge webtrigger create` and keep it in your CI secrets: the URL is the credential. The logic is unit-tested; the trigger itself is **unverified until deployed** (`forge lint` needs a login and was not run).
+
+</details>
 
 ## Troubleshooting
 
