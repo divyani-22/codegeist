@@ -20,6 +20,10 @@ Built into the Jira and Confluence surfaces (each unit-tested, none yet confirme
 - **Searchable incidents.** Each analysis writes a small `modelaudit` issue property that the manifest indexes, so JQL such as `modelAuditSeverity = critical AND modelAuditHealth < 60` works once deployed, and a byline on Model Card pages shows the latest result.
 - **Workflow validator.** A Jira admin can attach it to a transition so a degraded incident cannot move to Done until a remediation is approved and run. It fails open on read errors.
 - **CI ship gate.** `python -m app.ml.gate` exits 0, 1 or 2 against Model Card limits and writes a Markdown summary and a replayable receipt; a Forge web trigger answers the same question for a Jira issue.
+- **Automation action.** `check-ship-gate` lets a Jira Automation rule stop itself when the ship decision is "hold"; it fails closed.
+- **Teamwork Graph connector.** An hourly sync publishes each audited model as a `software-service` object so it can be found next to the work that touches it.
+- **Model Card edit trigger.** When a published Model Card is edited, one comment (at most every 30 minutes per issue) asks for a re-run on the linked open incident.
+- **Live panel refresh.** The issue panel updates through Forge realtime when a diagnosis or decision changes, with polling as the fallback.
 
 A project page shows fleet health and a per-day timeline, seeds a demo workspace in one click, and runs the same engine on uploaded CSVs. A ULB credit-card dataset demo uses real public data.
 
@@ -27,7 +31,7 @@ A project page shows fleet health and a per-day timeline, seeds a demo workspace
 
 **Challenges.** Keeping the Jira polling contract (an initial `working` task before any pause), explaining away overlapping cohorts so the root cause is one clean slice, and never forwarding credentials to caller-supplied webhook URLs.
 
-**What's next.** Connect real inference-log sources, scheduled health checks, a workflow validator that blocks shipping on a failed audit, and per-model dataset mapping on the Model Card. These need a deployed site and are not built yet.
+**What's next.** Connect real inference-log sources, scheduled health checks, per-model dataset mapping on the Model Card. These need a deployed site and are not built yet.
 
 ## Honest disclosures (include in the submission)
 - The agent runs on a backend the team hosts, outside Atlassian; Jira/Confluence data sent to it is processed there.

@@ -31,7 +31,7 @@ When a production model degrades, the evidence is split across a Jira bug, a Con
 1. Assign a bug to the agent; get the failing cohort and SLA breaches.
 2. Human approval before any change to Jira or Confluence.
 3. Evidence receipts and a hash-chained audit ledger.
-4. Searchable incidents in JQL, a Model Card byline, and an optional workflow validator (needs deployed site: not yet confirmed on a live Atlassian site).
+4. Searchable incidents in JQL, a Model Card byline, an optional workflow validator, a Jira Automation action and a Teamwork Graph connector (needs deployed site: not yet confirmed on a live Atlassian site).
 5. Works on uploaded CSVs for ad-hoc checks.
 
 ## Assets

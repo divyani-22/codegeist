@@ -62,7 +62,7 @@ agent-backend/  (Python FastAPI on Render, free plan)
 | `README.md` | Architecture diagrams, judge guide, what is real vs. not, troubleshooting |
 | `docs/SUBMISSION.md` | Notes for the Devpost submission |
 | `agent-backend/app/` | FastAPI app: `a2a/` (router, orchestrator, remediation, precedent), `atlassian/` (REST client), `ml/` (analysis), `datasets/` (synthetic scenarios), `auth/` (FIT verifier) |
-| `agent-backend/tests/` | pytest suite (58 tests) |
+| `agent-backend/tests/` | pytest suite (145 tests) |
 | `forge-app/manifest.yml` | Every Forge module, scope and remote |
 | `forge-app/src/index.ts` | Resolvers used by the UI |
 | `forge-app/src/mcpActions.ts`, `src/mcp/mcpRouter.ts` | The 3 MCP tools |
@@ -118,7 +118,7 @@ agent-backend/  (Python FastAPI on Render, free plan)
 
 ### Automated test status (run these before you push)
 ```powershell
-cd agent-backend; .\.venv\Scripts\python -m pytest -q                 # 58 pass
+cd agent-backend; .\.venv\Scripts\python -m pytest -q                 # 145 pass
 cd forge-app; npm run build; npm test                                  # tsc + 19 node tests
 cd forge-app\static\ui; npm run build                                  # tsc --noEmit + vite build
 ```
