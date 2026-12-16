@@ -46,11 +46,17 @@ A project page shows fleet health and a per-day timeline, seeds a demo workspace
 ## Evidence for judges
 `JUDGES.md` maps each criterion to evidence and a five-minute path; `CLAIMS.md` tiers every claim (tested, seen-in-preview, needs-deployed-site, planned); `SKILL.md` documents the MCP tools; `PRIVACY.md` explains every Forge scope; `SECURITY.md` lists controls and known limits. CI checks that the numbers quoted here and in JUDGES.md match the benchmark output.
 
-## Demo video script (under 4:30)
+## Demo video script (under 4:45)
+The full shot list, pre-flight checklist and what not to claim are in `docs/DEMO_SCRIPT.md`; this is the same sequence in short.
+
 | Time | Show | Say |
 |---|---|---|
-| 0:00–0:35 | Jira bug + Confluence Model Card side by side | Model degrades silently; the evidence lives in silos and takes hours to assemble. |
-| 0:35–1:05 | Project page → **Seed Demo Workspace** | One click creates Model Cards and tickets; running it twice duplicates nothing. |
-| 1:05–2:15 | Open the FraudShield ticket → assign to ModelAudit → `working` → `input-required` | It read the Model Card SLAs, ran real statistics, and found Android 14 + missing zip_code: 14.2% of traffic, 90% of excess errors. |
-| 2:15–3:20 | Reply "Proceed with Option B"; show subtasks, label, Model Card changelog, panel tabs | A human approved; every action is audited. Same result from the issue panel button. |
-| 3:20–4:15 | CreditRank (healthy, no false alarm); CSV upload; architecture diagram | A2A 1.0 over Forge Invocation Token verification, forwarded Forge OAuth for Jira and Confluence writes, zero LLM cost. |
+| 0:00–0:25 | Jira bug next to the Confluence Model Card | A model degrades silently; the evidence is split between a ticket, a Model Card and a notebook. |
+| 0:25–0:50 | Project page → **Seed Demo Workspace** | One click seeds a demo workspace; running it twice duplicates nothing. |
+| 0:50–1:40 | Assign the FraudShield ticket → `working` → `input-required`; open the panel verdict | It read the SLA limits, ran drift statistics and found the failing cohort with its share of traffic and of excess errors. No paid LLM. |
+| 1:40–2:10 | Evidence tabs: Failing slices, Over time, Feature drift | The cohort, the day it started, and which features moved. |
+| 2:10–2:50 | Interval note, evidence receipt, tamper drill | A 95% interval, or "not enough data"; a replayable receipt; a hash-chained audit ledger that catches an edit. |
+| 2:50–3:30 | Approve a remediation; subtasks, label, Model Card changelog row | Nothing changes until a human approves; stale limits refuse the approval. |
+| 3:30–3:55 | CreditRank (healthy) | No false alarm on a healthy model. |
+| 3:55–4:20 | CSV drawer with real credit-card files, then "Check a fix" | Same engine on real public data; "verified fixed" only on the same baseline. |
+| 4:20–4:45 | Detector self-test card, CI gate summary | It tests itself on planted faults and reports its own misses. |
