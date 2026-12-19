@@ -145,37 +145,37 @@ inputs, so anyone can replay the analysis
 and get the same result.
 
 30
-00:03:30,000 --> 00:03:31,639
+00:03:30,000 --> 00:03:31,624
 Here is how it fits together.
 
 31
-00:03:31,639 --> 00:03:37,178
+00:03:31,624 --> 00:03:37,113
 In Jira, the Forge app adds the agent, the
 issue panel, the project page and the
 dashboard gadget.
 
 32
-00:03:37,178 --> 00:03:42,039
+00:03:37,113 --> 00:03:41,930
 When you assign a bug, Jira calls our
 agent over the A2A protocol with a signed
 token.
 
 33
-00:03:42,039 --> 00:03:44,809
+00:03:41,930 --> 00:03:44,674
 The agent runs on a small Python service
 we host.
 
 34
-00:03:44,809 --> 00:03:49,613
+00:03:44,674 --> 00:03:49,435
 It reads the Model Card from Confluence,
 runs the statistics, and waits for
 approval.
 
 35
-00:03:49,613 --> 00:03:54,700
+00:03:49,435 --> 00:03:54,700
 Only then does it write back to Jira and
-Confluence, using the approver's own
-permissions.
+Confluence, using the token Atlassian
+forwards to it.
 
 36
 00:03:55,000 --> 00:03:59,695

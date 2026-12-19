@@ -164,6 +164,10 @@ pie showData title Health score weights (out of 100)
 
 ## Architecture
 
+<img src="docs/media/modelaudit-architecture.png" alt="Hand-drawn diagram: an engineer assigns a Jira bug to the Rovo agent; the Forge app forwards a signed task to the Python backend, which reads the Confluence Model Card, runs the analysis, pauses at a human approval gate, then writes subtasks, a label and a changelog row back; every step is logged in a SHA-256 ledger" width="900">
+
+The same picture as an editable file: [`docs/media/modelaudit-architecture.excalidraw`](docs/media/modelaudit-architecture.excalidraw) (open it at excalidraw.com). The detailed diagrams follow.
+
 ```mermaid
 flowchart LR
   subgraph Jira["Jira / Confluence (Atlassian cloud)"]
