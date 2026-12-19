@@ -33,6 +33,16 @@ Licensed under the [MIT License](LICENSE).
 
 A production model degrades. Someone files a Jira bug. Then an engineer hunts for the Confluence Model Card, writes an ad-hoc notebook, searches for the cohort that broke, argues rollback vs. hotfix, and files the follow-ups by hand. The evidence lives in three places and the team's memory of last time lives in none.
 
+## 🗺️ The whole system on one page
+
+<div align="center">
+
+<img src="docs/media/modelaudit-architecture.png" alt="Hand-drawn diagram: an engineer assigns a Jira bug to the Rovo agent; the Forge app forwards a signed task to the Python backend, which reads the Confluence Model Card, runs the analysis, pauses at a human approval gate, then writes subtasks, a label and a changelog row back; every step is logged in a SHA-256 ledger" width="900">
+
+<sub>One incident from start to finish. Nothing is written to Jira or Confluence until a person approves.</sub>
+
+</div>
+
 ## ✨ What ModelAudit does
 
 ```mermaid
@@ -164,9 +174,7 @@ pie showData title Health score weights (out of 100)
 
 ## Architecture
 
-<img src="docs/media/modelaudit-architecture.png" alt="Hand-drawn diagram: an engineer assigns a Jira bug to the Rovo agent; the Forge app forwards a signed task to the Python backend, which reads the Confluence Model Card, runs the analysis, pauses at a human approval gate, then writes subtasks, a label and a changelog row back; every step is logged in a SHA-256 ledger" width="900">
-
-The same picture as an editable file: [`docs/media/modelaudit-architecture.excalidraw`](docs/media/modelaudit-architecture.excalidraw) (open it at excalidraw.com). The detailed diagrams follow.
+The hand-drawn overview near the top of this page is also an editable file: [`docs/media/modelaudit-architecture.excalidraw`](docs/media/modelaudit-architecture.excalidraw) (open it at excalidraw.com). The detailed diagrams follow.
 
 ```mermaid
 flowchart LR
