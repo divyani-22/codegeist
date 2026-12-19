@@ -145,61 +145,82 @@ inputs, so anyone can replay the analysis
 and get the same result.
 
 30
-00:03:30,000 --> 00:03:42,580
-The same engine runs on your own data.
-Here it is on real public credit-card
-data.
+00:03:30,000 --> 00:03:31,639
+Here is how it fits together.
 
 31
-00:03:42,580 --> 00:03:54,700
-It also runs as a CI gate before a
-release, reading the same Model Card
-limits.
+00:03:31,639 --> 00:03:37,178
+In Jira, the Forge app adds the agent, the
+issue panel, the project page and the
+dashboard gadget.
 
 32
+00:03:37,178 --> 00:03:42,039
+When you assign a bug, Jira calls our
+agent over the A2A protocol with a signed
+token.
+
+33
+00:03:42,039 --> 00:03:44,809
+The agent runs on a small Python service
+we host.
+
+34
+00:03:44,809 --> 00:03:49,613
+It reads the Model Card from Confluence,
+runs the statistics, and waits for
+approval.
+
+35
+00:03:49,613 --> 00:03:54,700
+Only then does it write back to Jira and
+Confluence, using the approver's own
+permissions.
+
+36
 00:03:55,000 --> 00:03:59,695
 On the project page, one glance shows
 fleet health.
 
-33
+37
 00:03:59,695 --> 00:04:10,189
 A model that breaches its limits with no
 open ticket is flagged, and a person
 decides whether to open an incident.
 
-34
+38
 00:04:10,189 --> 00:04:14,700
 The same view is a gadget for any Jira
 dashboard.
 
-35
+39
 00:04:15,000 --> 00:04:18,794
 We test the detector on faults we planted
 ourselves.
 
-36
+40
 00:04:18,794 --> 00:04:27,769
 One hundred eighty of one hundred eighty
 flagged, one seventy-nine located, and one
 false alarm in thirty healthy controls.
 
-37
+41
 00:04:27,769 --> 00:04:34,700
 These are synthetic faults, so this tests
 the detector, not real-world accuracy, and
 we say so.
 
-38
+42
 00:04:35,000 --> 00:04:38,859
 ModelAudit. A Rovo agent, Jira and
 Confluence, and a deterministic engine.
 
-39
+43
 00:04:38,859 --> 00:04:42,197
 A person approves every change, and every
 step is on the record.
 
-40
+44
 00:04:42,197 --> 00:04:44,700
 There is a no-install replay in the
 description.
