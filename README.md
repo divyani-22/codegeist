@@ -23,6 +23,8 @@
 
 [For judges](JUDGES.md) &middot; [What each claim rests on](CLAIMS.md) &middot; [Submission text](docs/SUBMISSION.md) &middot; [Deploy to your site](#deploy-to-a-real-jira-site)
 
+Licensed under the [MIT License](LICENSE).
+
 </div>
 
 ---
