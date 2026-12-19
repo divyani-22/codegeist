@@ -19,7 +19,7 @@
 
 <sub>The real ModelAudit UI in its public replay build (recorded sample data, no Jira, no live agent): run diagnostics, read the findings, approve an option, then verify the audit ledger.</sub>
 
-**[▶ Try the no-install replay](https://divyani-22.github.io/codegeist/)** &middot; recorded sample data, not connected to Jira
+**[🎬 Watch the 4.5-minute demo video](https://youtu.be/lHJ7qKaD6J8)** &middot; **[▶ Try the no-install replay](https://divyani-22.github.io/codegeist/)** &middot; recorded sample data, not connected to Jira
 
 [For judges](JUDGES.md) &middot; [What each claim rests on](CLAIMS.md) &middot; [Submission text](docs/SUBMISSION.md) &middot; [Deploy to your site](#deploy-to-a-real-jira-site)
 

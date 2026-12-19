@@ -60,7 +60,7 @@ Reproduce: `cd agent-backend && python -m benchmarks.real_benchmark 20`.
 - The real-data demo uses the public ULB credit-card fraud dataset (`datasets/real/ulb_creditcard/`, see its `provenance.json`); the model scores there are generated, not from a production model.
 - Behaviour inside a real Jira and Confluence site (workflow, permissions, Teamwork Graph) can only be confirmed on a deployed site.
 - The backend runs on a free tier and can cold-start; the local preview does not depend on it.
-- No demo video and no Marketplace listing exist yet.
+- The demo video (https://youtu.be/lHJ7qKaD6J8) shows the public replay with recorded sample data, not a live Jira site. No Marketplace listing exists.
 
 ## Privacy and security
 

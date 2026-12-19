@@ -1,0 +1,276 @@
+1
+00:00:00,500 --> 00:00:03,508
+A machine learning model's precision just fell.
+
+2
+00:00:03,508 --> 00:00:07,476
+The Jira ticket says so, but nobody knows why, which customers
+
+3
+00:00:07,476 --> 00:00:09,268
+are hit, or what to do next.
+
+4
+00:00:09,618 --> 00:00:14,279
+Meet ModelAudit: a Rovo agent for ML incidents, built on
+
+5
+00:00:14,279 --> 00:00:17,191
+Atlassian Forge for Codegeist 2026.
+
+6
+00:00:18,391 --> 00:00:22,478
+Today, an ML incident means hours of notebooks, dashboards and
+
+7
+00:00:22,478 --> 00:00:26,498
+Slack threads. And the final decision is rarely written down.
+
+8
+00:00:26,848 --> 00:00:30,406
+ModelAudit turns that into one workflow inside Jira.
+
+9
+00:00:30,406 --> 00:00:34,648
+It finds the cause, asks a person to decide, makes the changes
+
+10
+00:00:34,648 --> 00:00:38,411
+in Jira and Confluence, and proves exactly what it did.
+
+11
+00:00:39,611 --> 00:00:41,168
+Here is how it fits together.
+
+12
+00:00:41,518 --> 00:00:45,102
+A team assigns a Jira bug to the ModelAudit agent.
+
+13
+00:00:45,102 --> 00:00:49,689
+Jira calls our agent over the A2A protocol, with a signed token.
+
+14
+00:00:50,039 --> 00:00:54,668
+The agent reads the SLA limits from the team's own Confluence Model Card.
+
+15
+00:00:55,018 --> 00:00:58,995
+Then a Python engine runs drift statistics and cohort slicing.
+
+16
+00:00:58,995 --> 00:01:02,973
+There is no paid language model, so the same data always gives
+
+17
+00:01:02,973 --> 00:01:03,999
+the same answer.
+
+18
+00:01:04,349 --> 00:01:08,253
+It returns its findings and three options, and then it stops.
+
+19
+00:01:08,253 --> 00:01:12,413
+Nothing is written to Jira or Confluence until a person approves.
+
+20
+00:01:12,763 --> 00:01:16,390
+After approval it writes back, and every single step is logged.
+
+21
+00:01:17,590 --> 00:01:21,423
+Let's see it in action. This is the public replay of the real
+
+22
+00:01:21,423 --> 00:01:25,068
+interface, with recorded sample data, so anyone can try it
+
+23
+00:01:25,068 --> 00:01:26,827
+without installing anything.
+
+24
+00:01:28,027 --> 00:01:31,206
+On the FraudShield bug, I press Run diagnostics.
+
+25
+00:01:31,556 --> 00:01:35,780
+The verdict: critical drift, with a health score of 60 out of 100.
+
+26
+00:01:36,130 --> 00:01:40,488
+Root cause: Android 14 devices with a missing zip code.
+
+27
+00:01:40,488 --> 00:01:46,114
+That slice is 14% of traffic, and it explains 90% of the excess errors.
+
+28
+00:01:47,314 --> 00:01:49,660
+Every claim comes with evidence.
+
+29
+00:01:49,660 --> 00:01:53,912
+Precision fell from 0.93 to 0.85, and all three Model Card
+
+30
+00:01:53,912 --> 00:01:55,378
+limits are breached.
+
+31
+00:01:55,728 --> 00:01:59,564
+The drop comes with a 95% interval, so we know it is not
+
+32
+00:01:59,564 --> 00:02:00,592
+sampling noise.
+
+33
+00:02:00,942 --> 00:02:04,694
+The tabs show which cohort fails, the day the problem started,
+
+34
+00:02:04,694 --> 00:02:08,506
+and which features shifted. An engineer can check every number,
+
+35
+00:02:08,506 --> 00:02:10,563
+instead of trusting a chat answer.
+
+36
+00:02:11,763 --> 00:02:15,615
+It also remembers. It finds earlier incidents on this model,
+
+37
+00:02:15,615 --> 00:02:19,017
+what the team decided last time, and who is affected.
+
+38
+00:02:20,217 --> 00:02:22,865
+Now the agent pauses and asks a human.
+
+39
+00:02:22,865 --> 00:02:26,489
+Roll back, patch and retrain, or accept and monitor.
+
+40
+00:02:26,839 --> 00:02:30,751
+I choose option B and approve. In the live app, this creates
+
+41
+00:02:30,751 --> 00:02:34,664
+Jira subtasks, a label and the report, and adds a row to the
+
+42
+00:02:34,664 --> 00:02:36,033
+Confluence changelog.
+
+43
+00:02:36,383 --> 00:02:38,538
+One decision, recorded with a name.
+
+44
+00:02:39,738 --> 00:02:42,801
+Every step goes into a SHA-256 hash chain.
+
+45
+00:02:42,801 --> 00:02:47,250
+Verify Integrity recomputes it, and the tamper drill shows an
+
+46
+00:02:47,250 --> 00:02:49,146
+edited entry being caught.
+
+47
+00:02:49,496 --> 00:02:52,979
+The evidence receipt fingerprints the inputs, so anyone can
+
+48
+00:02:52,979 --> 00:02:55,576
+replay the analysis and get the same result.
+
+49
+00:02:56,776 --> 00:03:00,601
+And it does not cry wolf. CreditRank passes every limit, so
+
+50
+00:03:00,601 --> 00:03:03,389
+ModelAudit simply says no action is needed.
+
+51
+00:03:04,832 --> 00:03:07,829
+The project page shows the whole fleet at a glance:
+
+52
+00:03:07,829 --> 00:03:10,826
+monitored models, active breaches, and mean health.
+
+53
+00:03:11,176 --> 00:03:15,031
+A model that breaches its limits with no open ticket is flagged,
+
+54
+00:03:15,031 --> 00:03:17,982
+and a person decides whether to open an incident.
+
+55
+00:03:20,387 --> 00:03:23,800
+The same view works as a gadget on any Jira dashboard.
+
+56
+00:03:27,554 --> 00:03:32,131
+We test the detector on faults we planted ourselves:
+
+57
+00:03:32,131 --> 00:03:37,588
+180 of 180 flagged, 179 traced to the right cause, and 1 false
+
+58
+00:03:37,588 --> 00:03:40,140
+alarm in 30 healthy controls.
+
+59
+00:03:40,490 --> 00:03:44,186
+These are synthetic faults, so this tests the detector, not
+
+60
+00:03:44,186 --> 00:03:46,378
+real-world accuracy, and we say so.
+
+61
+00:03:47,578 --> 00:03:52,815
+Under the hood: an assignable Rovo agent, an Advisor agent with
+
+62
+00:03:52,815 --> 00:03:57,969
+skills, an MCP server, Confluence Model Cards, an issue panel,
+
+63
+00:03:57,969 --> 00:04:03,289
+project page and dashboard gadget, all backed by a deterministic
+
+64
+00:04:03,289 --> 00:04:04,453
+Python engine.
+
+65
+00:04:05,653 --> 00:04:10,773
+Try the live demo: divyani-22.github.io/codegeist
+
+66
+00:04:11,123 --> 00:04:17,736
+Source code: github.com/divyani-22/codegeist (MIT licence)
+
+67
+00:04:18,936 --> 00:04:22,862
+ModelAudit. A deterministic engine, a human approval on every
+
+68
+00:04:22,862 --> 00:04:25,243
+change, and every step on the record.
+
+69
+00:04:25,243 --> 00:04:26,723
+Thank you for watching.
+

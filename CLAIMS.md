@@ -52,7 +52,8 @@ Tiers: **tested** (an automated test in this repo covers it), **seen-in-preview*
 | The ledger CSV download works inside the Jira iframe | needs-deployed-site | `forge-app/static/ui/src/components/LedgerPanel.tsx` |
 | The assignable agent, MCP tools and panels work on a real Jira site | needs-deployed-site | `forge-app/manifest.yml` |
 | A hosted public replay of the UI (recorded sample data, no Jira, no agent) is published by GitHub Pages at https://divyani-22.github.io/codegeist/ ; loaded in a real browser on 2026-12-15, no failed requests, and Run diagnostics returns the FraudShield sample | seen-in-preview | `.github/workflows/replay.yml` |
-| A demo video and a Marketplace listing | planned | `SUBMISSION.md` |
+| A public demo video (4:27, narrated, subtitled) is on YouTube at https://youtu.be/lHJ7qKaD6J8 ; its demo footage is the public replay (recorded sample data), stated in the narration and an on-screen badge | seen-in-preview | `docs/SUBMISSION.md` |
+| A Marketplace listing | planned | `SUBMISSION.md` |
 | A model that breaches its SLA while no open issue mentions it is flagged, and the draft incident states only measured facts | tested | `forge-app/test/attention.test.ts` |
 | The fleet view shows that flag and an Open incident button; pressing it in the replay updates the table, and the pages pass an axe scan in light and dark | seen-in-preview | `forge-app/static/ui/src/views/ProjectControlRoom.tsx` |
 | The Open incident resolver creates (or reuses) a real Jira issue from a person's click, with no new scopes | needs-deployed-site | `forge-app/src/index.ts` |
@@ -61,4 +62,4 @@ Tiers: **tested** (an automated test in this repo covers it), **seen-in-preview*
 | The public replay opens on a landing page with a guided path and three sample incidents, shows neutral "Not connected in replay" status instead of warnings, and has no axe violations or horizontal overflow at 1280 and 390 px | seen-in-preview | `forge-app/static/ui/src/views/ReplayLanding.tsx` |
 | The project page uses coloured summary tiles, a spotlight card for the lowest-health model and a two-column layout; no axe violations and no horizontal overflow in light and dark at 1360, 1000, 390 and 360 px (replay build) | seen-in-preview | `forge-app/static/ui/src/views/ProjectControlRoom.tsx` |
 | The issue panel, empty states, integrations card and dashboard gadget share the coloured look (verdict tiles, lifecycle colours, fleet split bar); the replay shows the gadget framed at real size beside placeholder tiles; no axe violations and no horizontal overflow in light and dark at 1360, 390 and 360 px | seen-in-preview | `forge-app/static/ui/src/styles/app.css`, `forge-app/static/ui/src/views/DashboardGadgetView.tsx` |
-| The video script and caption timings in docs/VIDEO_SCRIPT.md and docs/media/modelaudit-demo.srt are estimates until the video is recorded | planned | `docs/VIDEO_SCRIPT.md` |
+| The video script and caption timings in docs/VIDEO_SCRIPT.md and docs/media/modelaudit-demo.srt are an earlier plan for a live recording; the published video follows its own narration and captions | planned | `docs/VIDEO_SCRIPT.md` |

@@ -15,7 +15,7 @@ ML teams lose hours rebuilding context when a model degrades. Assigning the tick
 The ideas that are new here: a failing-cohort miner that scores error concentration and reports one clean root cause; a precision-drop interval that refuses a verdict on too little data; evidence receipts that fingerprint the inputs so anyone can replay the analysis; a SHA-256 audit ledger with a read-only tamper drill; refusing an approval if the Model Card limits changed after the analysis; and an "earlier incidents" card that reports recorded facts and never claims a past fix worked.
 
 ## Presentation
-An under-five-minute video shows the real flow on a live Jira and Confluence site: assign, pause, approve, subtasks, changelog row, verify the ledger. The README has diagrams and a recorded walkthrough GIF. `JUDGES.md` maps each criterion to files, and `CLAIMS.md` lists every claim with how it was checked, including the ones we could not verify. A live replay needs no install and no login.
+A 4:27 narrated, subtitled video (https://youtu.be/lHJ7qKaD6J8) walks through the problem, the architecture and the full flow in the real ModelAudit UI: diagnose, evidence, pause, approve, verify the ledger. Its demo footage is the public replay with recorded sample data, and it says so on screen. The README has diagrams and a recorded walkthrough GIF. `JUDGES.md` maps each criterion to files, and `CLAIMS.md` lists every claim with how it was checked, including the ones we could not verify. A live replay needs no install and no login.
 
 ## Bonus prizes (say only what you proved)
 - **Best Agents:** an assignable `@ModelAudit` agent (A2A 1.0) that pauses for human approval, with a read-only Advisor agent. Proven by the live Jira round trip you ran.

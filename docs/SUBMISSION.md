@@ -15,7 +15,7 @@ Items marked **(verify)** describe behaviour that has not yet been confirmed on 
 | Bonus prizes | **Best Agents (Rovo / Assignable agents)**, **Best app with Atlassian MCP**, **Best apps with Teamwork Graph integration** |
 | Not entering | Best Marketplace published app |
 | Installation link | **[sharing link from the Developer Console, see section 5]** |
-| Demo video | **[public YouTube URL, under 5 minutes]** |
+| Demo video | https://youtu.be/lHJ7qKaD6J8 (4:27, public; demo footage is the public replay) |
 | No-install demo (extra "Try it out" link) | `https://divyani-22.github.io/codegeist/` (recorded sample data, not connected to Jira; say so in the label) |
 | Source code | `https://github.com/divyani-22/codegeist` (branch `claude/great-darwin-op0s7b`) |
 | Deadline | **[confirm on the Devpost page; not yet confirmed]** |
